@@ -1,0 +1,12 @@
+# Visual Studio / build output
+.vs/
+bin/
+obj/
+packages/
+*.user
+*.suo
+*.cache
+
+# Database backups (mysqldump output) stay on the shop PC
+database/backups/*
+!database/backups/.gitkeep
