@@ -1,0 +1,156 @@
+﻿Option Strict On
+Option Explicit On
+
+''' <summary>
+''' Products (Plan.md 8.3): search by name, SKU or barcode, filter by category and stock level, add / edit
+''' (with variations and opening stock), and deactivate instead of delete. Read-only for the Procurement Officer.
+''' </summary>
+Public Class ucProducts
+    Inherits ListPageBase
+
+    Private Shared ReadOnly AllCategories As New LookupItem(0, "All categories")
+    Private Shared ReadOnly StockFilters As String() = {"Any stock level", "In stock", "Low stock", "Out of stock"}
+
+    Private ReadOnly _service As New InventoryService()
+    Private ReadOnly _search As ModernTextBox
+    Private ReadOnly _category As ModernComboBox
+    Private ReadOnly _stock As ModernComboBox
+    Private ReadOnly _show As ModernComboBox
+    Private ReadOnly _btnToggle As Button
+    Private ReadOnly _btnVariation As Button
+    Private ReadOnly _btnEdit As Button
+    Private ReadOnly _btnAdd As Button
+    Private _categoriesLoaded As Boolean
+    Private _selectId As Integer
+
+    Public Sub New()
+        _search = AddSearch("Search name, SKU or barcode", 280)
+        _category = AddFilter(200, AllCategories)
+        _stock = AddFilter(160, StockFilters)
+        _show = AddFilter(160, "Active only", "Include inactive")
+        _btnToggle = AddButton("Deactivate", False, AddressOf ToggleActive)
+        _btnVariation = AddButton("Add variation", False, AddressOf AddVariation)
+        _btnEdit = AddButton("Edit", False, AddressOf EditSelected)
+        _btnAdd = AddButton("Add product", True, Sub() OpenEditor(Nothing, Nothing))
+
+        Card.Title = "Products"
+        Card.BadgeColumn = "StatusText"
+        Card.EmptyMessage = "No products match these filters."
+        Dim g = Card.Grid
+        UiHelpers.AddColumn(g, "Sku", "SKU", 95)
+        UiHelpers.AddColumn(g, "ListName", "Product", 260)
+        UiHelpers.AddColumn(g, "VariantLabel", "Variant", 75)
+        UiHelpers.AddColumn(g, "CategoryName", "Category", 130)
+        UiHelpers.AddColumn(g, "Unit", "Unit", 50)
+        UiHelpers.AddColumn(g, "CostPrice", "Cost", 80, "peso", alignRight:=True)
+        UiHelpers.AddColumn(g, "SellingPrice", "Price", 80, "peso", alignRight:=True)
+        UiHelpers.AddColumn(g, "StockQty", "Stock", 70, "qty", alignRight:=True)
+        UiHelpers.AddColumn(g, "ReorderLevel", "Reorder at", 75, "qty", alignRight:=True)
+        UiHelpers.AddColumn(g, "StatusText", "Status", 85)
+    End Sub
+
+    Protected Overrides Sub OnLoad(e As EventArgs)
+        If ReadOnlyMode Then
+            For Each b In {_btnToggle, _btnVariation, _btnEdit, _btnAdd}
+                b.Visible = False
+            Next
+        End If
+        MyBase.OnLoad(e)
+    End Sub
+
+    Protected Overrides Function BeginLoad() As Func(Of Action)
+        Dim category = TryCast(_category.SelectedItem, LookupItem)
+        Dim filter As New ProductFilter With {
+            .Search = _search.Text,
+            .CategoryId = If(category Is Nothing OrElse category.Id = 0, CType(Nothing, Integer?), category.Id),
+            .Status = If(_stock.SelectedIndex <= 0, CType(Nothing, StockStatus?), CType(_stock.SelectedIndex - 1, StockStatus)),
+            .IncludeInactive = _show.SelectedIndex = 1
+        }
+        Dim current = SelectedItem(Of Product)()
+        Dim keep = If(_selectId <> 0, _selectId, If(current Is Nothing, 0, current.ProductId))
+        _selectId = 0
+        Dim needCategories = Not _categoriesLoaded
+
+        Return Function()
+                   Dim categories = If(needCategories, _service.GetCategoryLookups(), Nothing)
+                   Dim list = _service.GetProducts(filter)
+                   Return Sub()
+                              If categories IsNot Nothing Then LoadCategoryFilter(categories)
+                              Card.SetList(list)
+                              Dim low = list.Where(Function(p) p.IsActive AndAlso p.Status = StockStatus.Low).Count()
+                              Dim out = list.Where(Function(p) p.IsActive AndAlso p.Status = StockStatus.Out).Count()
+                              Card.Subtitle = list.Count & " product(s) · " & low & " low · " & out & " out of stock · stock value " &
+                                              UiHelpers.FormatPeso(list.Where(Function(p) p.IsActive).Sum(Function(p) p.StockValue), 0)
+                              If keep <> 0 Then SelectWhere(Of Product)(Function(p) p.ProductId = keep)
+                          End Sub
+               End Function
+    End Function
+
+    ''' <summary>Fills the category filter once, without triggering another load.</summary>
+    Private Sub LoadCategoryFilter(categories As List(Of LookupItem))
+        _categoriesLoaded = True
+        Dim items As New List(Of LookupItem) From {AllCategories}
+        items.AddRange(categories)
+        WithoutReload(Sub() _category.SetItems(items))
+    End Sub
+
+    Protected Overrides Sub OnSelectionChanged()
+        Dim p = SelectedItem(Of Product)()
+        _btnEdit.Enabled = p IsNot Nothing
+        _btnToggle.Enabled = p IsNot Nothing
+        _btnToggle.Text = If(p IsNot Nothing AndAlso Not p.IsActive, "Activate", "Deactivate")
+        _btnVariation.Enabled = p IsNot Nothing AndAlso p.IsActive
+    End Sub
+
+    Protected Overrides Sub OnRowActivated()
+        If Not ReadOnlyMode Then EditSelected()
+    End Sub
+
+    Private Sub EditSelected()
+        Dim p = SelectedItem(Of Product)()
+        If p IsNot Nothing Then OpenEditor(p.ProductId, Nothing)
+    End Sub
+
+    ''' <summary>A new variation of the selected product (or of its main product when a variation is selected).</summary>
+    Private Sub AddVariation()
+        Dim p = SelectedItem(Of Product)()
+        If p Is Nothing Then Return
+        OpenEditor(Nothing, If(p.ParentProductId, p.ProductId))
+    End Sub
+
+    Private Async Sub OpenEditor(productId As Integer?, parentId As Integer?)
+        Dim data As ProductEditData
+        UseWaitCursor = True
+        Try
+            data = Await Task.Run(Function() _service.GetProductEditData(productId, parentId))
+        Catch ex As Exception
+            UseWaitCursor = False
+            UiHelpers.ShowFailure("The product could not be opened.", ex)
+            Return
+        End Try
+        UseWaitCursor = False
+        If IsDisposed Then Return
+
+        Using dlg As New frmProductEdit(_service, data)
+            If dlg.ShowDialog(OwnerWindow) = DialogResult.OK Then
+                _selectId = dlg.SavedId
+                ReloadData(quiet:=True)
+            End If
+        End Using
+    End Sub
+
+    Private Async Sub ToggleActive()
+        Dim p = SelectedItem(Of Product)()
+        If p Is Nothing Then Return
+        Dim activate = Not p.IsActive
+        If Not activate Then
+            Dim msg = "Deactivate """ & p.Name & """?" & Environment.NewLine &
+                      "It disappears from POS and pickers but keeps its sales and ledger history."
+            If p.StockQty <> 0D Then msg &= Environment.NewLine & Environment.NewLine & "It still has " & p.StockText & " in stock."
+            If Not UiHelpers.Confirm(msg) Then Return
+        End If
+        _selectId = p.ProductId
+        Await RunWriteAsync(Sub() _service.SetProductActive(p.ProductId, activate), "The product was not changed.")
+    End Sub
+
+End Class

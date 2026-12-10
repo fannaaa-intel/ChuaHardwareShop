@@ -1,0 +1,202 @@
+Option Strict On
+Option Explicit On
+
+Imports System.ComponentModel
+
+''' <summary>
+''' Card with a title and a read-only, section 7 styled DataGridView (recent activity, open POs ...).
+''' Shows skeleton rows while loading and an empty state when there is no data.
+''' </summary>
+Public Class TableCard
+    Inherits ShadowPanel
+
+    Private ReadOnly _header As New CardHeader()
+    Private ReadOnly _grid As New DataGridView With {
+        .Dock = DockStyle.Fill, .ReadOnly = True, .AllowUserToDeleteRows = False,
+        .AllowUserToOrderColumns = False, .TabStop = False
+    }
+    Private ReadOnly _empty As New EmptyState With {.Dock = DockStyle.Fill, .Visible = False, .Icon = Icons.Empty}
+    Private ReadOnly _skeleton As New SkeletonRows With {.Dock = DockStyle.Fill, .Visible = False}
+    Private _badgeColumn As String
+    Private _badgeHooked As Boolean
+    Private _isLoading As Boolean
+
+    Public Sub New()
+        Dim body As New Panel With {.Dock = DockStyle.Fill, .BackColor = Theme.Card, .Padding = New Padding(0, 6, 0, 0)}
+        body.Controls.Add(_grid)
+        body.Controls.Add(_empty)
+        body.Controls.Add(_skeleton)
+        Controls.Add(body)
+        Controls.Add(_header)
+        UiHelpers.StyleGrid(_grid)
+        _grid.ScrollBars = ScrollBars.Vertical
+        AddHandler _grid.DataBindingComplete, Sub(s, e) _grid.ClearSelection()
+        EmptyMessage = "No records yet."
+    End Sub
+
+#Region "Properties"
+
+    <Category("Appearance")>
+    Public Property Title As String
+        Get
+            Return _header.Title
+        End Get
+        Set(value As String)
+            _header.Title = value
+        End Set
+    End Property
+
+    <Category("Appearance")>
+    Public Property Subtitle As String
+        Get
+            Return _header.Subtitle
+        End Get
+        Set(value As String)
+            _header.Subtitle = value
+        End Set
+    End Property
+
+    <Browsable(False)>
+    Public ReadOnly Property Grid As DataGridView
+        Get
+            Return _grid
+        End Get
+    End Property
+
+    <Browsable(False)>
+    Public ReadOnly Property Header As CardHeader
+        Get
+            Return _header
+        End Get
+    End Property
+
+    <Category("Appearance")>
+    Public Property EmptyMessage As String
+        Get
+            Return _empty.Message
+        End Get
+        Set(value As String)
+            _empty.Message = value
+        End Set
+    End Property
+
+    ''' <summary>Name of the column painted as status badges ("Status").</summary>
+    <Category("Behavior"), DefaultValue(CStr(Nothing))>
+    Public Property BadgeColumn As String
+        Get
+            Return _badgeColumn
+        End Get
+        Set(value As String)
+            _badgeColumn = value
+            If Not _badgeHooked AndAlso Not String.IsNullOrEmpty(value) Then
+                _badgeHooked = True
+                UiHelpers.UseBadgeColumn(_grid, value, Function(text) If(_badgeKinds Is Nothing, StatusBadge.KindFromStatus(text), _badgeKinds(text)))
+            End If
+            _grid.Invalidate()
+        End Set
+    End Property
+
+    Private _badgeKinds As Func(Of String, BadgeKind)
+
+    ''' <summary>
+    ''' Picks the tint of each badge in <see cref="BadgeColumn"/>. Nothing = <see cref="StatusBadge.KindFromStatus"/>.
+    ''' Procurement uses <see cref="ProcurementStatus.BadgeKindFor"/> (Approved = Info).
+    ''' </summary>
+    <Browsable(False), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+    Public Property BadgeKindResolver As Func(Of String, BadgeKind)
+        Get
+            Return _badgeKinds
+        End Get
+        Set(value As Func(Of String, BadgeKind))
+            _badgeKinds = value
+            _grid.Invalidate()
+        End Set
+    End Property
+
+    <Browsable(False), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+    Public Property IsLoading As Boolean
+        Get
+            Return _isLoading
+        End Get
+        Set(value As Boolean)
+            _isLoading = value
+            UpdateView()
+        End Set
+    End Property
+
+#End Region
+
+    ''' <summary>Shows <paramref name="table"/>. Nothing or no rows shows the empty state.</summary>
+    Public Sub SetData(table As DataTable)
+        _rowCount = If(table Is Nothing, 0, table.Rows.Count)
+        _grid.DataSource = table
+        UpdateView()
+    End Sub
+
+    ''' <summary>
+    ''' Shows a list of objects (List(Of Product) ...). Set <c>Grid.AutoGenerateColumns = False</c> and add
+    ''' columns with <see cref="UiHelpers.AddColumn"/> first. Nothing or an empty list shows the empty state.
+    ''' </summary>
+    Public Sub SetList(items As IList)
+        _rowCount = If(items Is Nothing, 0, items.Count)
+        _grid.DataSource = items
+        UpdateView()
+    End Sub
+
+    Private _rowCount As Integer
+
+    Private Sub UpdateView()
+        Dim hasRows = _rowCount > 0
+        _skeleton.Visible = _isLoading
+        _empty.Visible = Not _isLoading AndAlso Not hasRows
+        _grid.Visible = Not _isLoading AndAlso hasRows
+        If _isLoading Then _skeleton.BringToFront()
+    End Sub
+
+    Public Overrides Sub ApplyTheme(p As ModulePalette)
+        MyBase.ApplyTheme(p)
+        UiHelpers.StyleGrid(_grid, p.Module)
+    End Sub
+
+    ''' <summary>Skeleton look of a grid: a header bar and a few row bars.</summary>
+    Private NotInheritable Class SkeletonRows
+        Inherits Control
+
+        Private ReadOnly _timer As New Timer With {.Interval = 40}
+
+        Public Sub New()
+            SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                     ControlStyles.ResizeRedraw Or ControlStyles.UserPaint, True)
+            BackColor = Theme.Card
+            AddHandler _timer.Tick, Sub(s, e) Invalidate()
+        End Sub
+
+        Protected Overrides Sub OnVisibleChanged(e As EventArgs)
+            MyBase.OnVisibleChanged(e)
+            _timer.Enabled = Visible
+        End Sub
+
+        Protected Overrides Sub OnPaint(e As PaintEventArgs)
+            Dim g = e.Graphics
+            g.Clear(BackColor)
+            SkeletonBlock.PaintSkeleton(g, New Rectangle(0, 4, Width - 1, 30), 8)
+            Dim y = 48
+            Dim widths = {0.9, 0.75, 0.82, 0.6, 0.7}
+            Dim i = 0
+            While y + 14 < Height AndAlso i < 8
+                SkeletonBlock.PaintSkeleton(g, New Rectangle(10, y, CInt((Width - 20) * widths(i Mod widths.Length)), 12), 6)
+                y += 32
+                i += 1
+            End While
+        End Sub
+
+        Protected Overrides Sub Dispose(disposing As Boolean)
+            If disposing Then
+                _timer.Stop()
+                _timer.Dispose()
+            End If
+            MyBase.Dispose(disposing)
+        End Sub
+    End Class
+
+End Class

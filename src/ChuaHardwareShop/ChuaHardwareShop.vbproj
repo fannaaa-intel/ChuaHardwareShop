@@ -99,7 +99,283 @@
 
   <ItemGroup>
     <Compile Include="Program.vb" />
+    <Compile Include="Core\AppEnums.vb" />
+    <Compile Include="Core\AppSettings.vb" />
+    <Compile Include="Core\AuditLogger.vb" />
     <Compile Include="Core\Db.vb" />
+    <Compile Include="Core\Icons.vb" />
+    <Compile Include="Core\NativeMethods.vb" />
+    <Compile Include="Core\NumberSeries.vb" />
+    <Compile Include="Core\PasswordHasher.vb" />
+    <Compile Include="Core\Session.vb" />
+    <Compile Include="Core\Theme.vb" />
+    <Compile Include="Core\UiHelpers.vb" />
+    <Compile Include="Models\AppUser.vb" />
+    <Compile Include="Repositories\UserRepository.vb" />
+    <Compile Include="Services\AuthService.vb" />
+    <Compile Include="Core\BusinessRuleException.vb" />
+    <Compile Include="Models\Category.vb" />
+    <Compile Include="Models\DamagedStock.vb" />
+    <Compile Include="Models\InventoryDashboardData.vb" />
+    <Compile Include="Models\LookupItem.vb" />
+    <Compile Include="Models\Product.vb" />
+    <Compile Include="Models\StockAdjustment.vb" />
+    <Compile Include="Models\StockMovement.vb" />
+    <Compile Include="Repositories\CategoryRepository.vb" />
+    <Compile Include="Repositories\DamagedStockRepository.vb" />
+    <Compile Include="Repositories\DashboardRepository.vb" />
+    <Compile Include="Repositories\ProductRepository.vb" />
+    <Compile Include="Repositories\PurchaseRequestRepository.vb" />
+    <Compile Include="Repositories\RowReader.vb" />
+    <Compile Include="Repositories\StockAdjustmentRepository.vb" />
+    <Compile Include="Repositories\StockMovementRepository.vb" />
+    <Compile Include="Repositories\StockRepository.vb" />
+    <Compile Include="Repositories\SupplierRepository.vb" />
+    <Compile Include="Repositories\SupplierReturnRepository.vb" />
+    <Compile Include="Services\DashboardService.vb" />
+    <Compile Include="Services\InventoryService.vb" />
+    <Compile Include="Services\StockService.vb" />
+    <Compile Include="Controls\ModernComboBox.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\DropDownPopup.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Controls\MessageDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\Shared\DialogBase.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Shared\ListPageBase.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\frmAdjustmentEdit.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\frmCategoryEdit.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\frmDamageReport.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\frmProductEdit.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\frmSupplierReturn.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\ChipGroup.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\GradientButton.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\IconButton.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\ShadowPanel.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\SkeletonBlock.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\StatusBadge.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\BorderlessWindow.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\CardHeader.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\ChartCard.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\DashboardLayout.vb" />
+    <Compile Include="Controls\EmptyState.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\KpiCard.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\ListCard.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\ModernTextBox.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\Sidebar.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\TableCard.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\UserChip.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Shared\PageCatalog.vb" />
+    <Compile Include="Forms\Shared\PageBase.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Shared\PlaceholderPage.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Shared\ucDashboardDemo.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Shared\frmChangePassword.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Shared\frmLogin.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Shared\frmMain.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\ucAdminDashboard.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\ucAuditLog.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\ucReports.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\ucSettings.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\ucUsers.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\ucApprovals.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\ucBackup.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\frmApprovalDecision.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\frmUserEdit.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Admin\frmSetSecret.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\ApprovalBell.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Models\Sale.vb" />
+    <Compile Include="Repositories\SaleRepository.vb" />
+    <Compile Include="Services\SalesService.vb" />
+    <Compile Include="Forms\POS\ReceiptPrinter.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Forms\POS\frmEndOfDay.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\POS\frmPayment.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\POS\frmSaleDetails.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\POS\frmVoidSale.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\POS\ucNewSale.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\POS\ucPosDashboard.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\POS\ucReturns.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\POS\ucSalesHistory.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\ucCategories.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\ucDamaged.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\ucInvDashboard.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\ucLowStock.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\ucProducts.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\ucStockAdjust.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Inventory\ucStockLedger.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\ucProcDashboard.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\ucPurchaseOrders.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\ucPurchaseRequests.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\ucReceiving.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\ucSupplierReturns.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\ucSuppliers.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\ucPriceHistory.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\DocumentLinesEditor.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\frmConvertPr.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\frmPurchaseOrderEdit.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\frmPurchaseRequestEdit.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\frmReasonPrompt.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\frmSupplierEdit.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\frmSupplierHistory.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\frmSupplierReturnPick.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Forms\Procurement\PurchaseOrderPrinter.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Models\Procurement.vb" />
+    <Compile Include="Repositories\GoodsReceiptRepository.vb" />
+    <Compile Include="Repositories\PurchaseOrderRepository.vb" />
+    <Compile Include="Services\ProcurementService.vb" />
+    <Compile Include="Core\ApprovalNotifier.vb" />
+    <Compile Include="Core\SchemaUpgrade.vb" />
+    <Compile Include="Models\Admin.vb" />
+    <Compile Include="Repositories\AuditLogRepository.vb" />
+    <Compile Include="Repositories\SettingsRepository.vb" />
+    <Compile Include="Services\AdminService.vb" />
+    <Compile Include="Services\BackupService.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="My Project\Resources.Designer.vb">
       <AutoGen>True</AutoGen>
@@ -137,16 +413,7 @@
   <!-- Plan.md section 3 folders, filled in later phases. -->
   <ItemGroup>
     <Folder Include="Assets\Icons\" />
-    <Folder Include="Controls\" />
-    <Folder Include="Forms\Admin\" />
-    <Folder Include="Forms\Inventory\" />
-    <Folder Include="Forms\POS\" />
-    <Folder Include="Forms\Procurement\" />
-    <Folder Include="Forms\Shared\" />
-    <Folder Include="Models\" />
     <Folder Include="Reports\" />
-    <Folder Include="Repositories\" />
-    <Folder Include="Services\" />
   </ItemGroup>
 
   <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />

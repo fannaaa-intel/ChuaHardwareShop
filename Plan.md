@@ -173,8 +173,10 @@ All four modules share **one database, one product master, one stock ledger, one
 ### 6.3 POS
 | Table | Key columns |
 |---|---|
-| `sales` | sale_id PK, invoice_no UNIQUE, cashier_id FK, sale_date, subtotal, discount_total, vatable_sales, vat_amount, total, amount_paid, change_due, payment_method ENUM('Cash','GCash','Maya','Card'), payment_ref NULL, customer_name NULL, status ENUM('Completed','Voided'), voided_by NULL, void_reason NULL |
-| `sale_items` | sale_item_id PK, sale_id FK, product_id FK, qty, unit_price, discount, line_total, qty_returned DEFAULT 0 |
+| `sales` | sale_id PK, invoice_no UNIQUE, cashier_id FK, sale_date, subtotal, discount_total, vatable_sales, vat_amount, vat_type ENUM('Regular','VatExempt','ZeroRated'), vat_exempt_sales, zero_rated_sales, total, amount_paid, change_due, payment_method ENUM('Cash','GCash','Maya','Card'), payment_ref NULL, customer_name NULL, customer_tin NULL, customer_address NULL, exemption_ref NULL (certificate no.), status ENUM('Completed','Voided'), voided_by NULL, void_reason NULL |
+| `sale_items` | sale_item_id PK, sale_id FK, product_id FK, qty, unit_price, discount, line_total (what the customer paid for the line: net of VAT on an exempt / zero-rated sale, so returns refund it exactly), qty_returned DEFAULT 0 |
+
+**VAT (BIR invoice breakdown).** Shelf prices include 12 % VAT (rate from settings). Regular sale: VATable = total ÷ 1.12, VAT = total − VATable. VAT-exempt / zero-rated sale (buyer gives a certificate, e.g. PEZA, BOI or DFA): the VAT is taken out ("Less VAT"), total = (subtotal − discounts) ÷ 1.12, reported as VAT-exempt or zero-rated sales; the buyer's registered name, TIN and certificate no. are required. Buyer TIN and address can be printed on any invoice for business buyers. A non-VAT store charges no VAT and reports its sales as VAT-exempt.
 | `sale_returns` | return_id PK, return_no UNIQUE, sale_id FK, processed_by, reason, refund_amount, created_at |
 | `sale_return_items` | return_item_id PK, return_id FK, sale_item_id FK, product_id, qty, restock BOOL |
 
