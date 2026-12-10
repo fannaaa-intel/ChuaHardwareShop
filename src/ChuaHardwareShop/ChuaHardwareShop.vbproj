@@ -17,6 +17,8 @@
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
     <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
     <Deterministic>true</Deterministic>
+    <!-- Brand app icon (built from logo\Chua Hardware app icon.png). -->
+    <ApplicationIcon>Assets\Brand\app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- Project-level compiler options (Plan.md section 3: Option Strict On, Option Explicit On). -->
@@ -113,6 +115,7 @@
     <Compile Include="Models\AppUser.vb" />
     <Compile Include="Repositories\UserRepository.vb" />
     <Compile Include="Services\AuthService.vb" />
+    <Compile Include="Core\BrandMark.vb" />
     <Compile Include="Core\BusinessRuleException.vb" />
     <Compile Include="Models\Category.vb" />
     <Compile Include="Models\DamagedStock.vb" />
@@ -395,6 +398,10 @@
       <LastGenOutput>Resources.Designer.vb</LastGenOutput>
       <CustomToolNamespace>My.Resources</CustomToolNamespace>
       <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <!-- Same icon embedded for window title bars / taskbar (BrandMark.AppIcon). -->
+    <EmbeddedResource Include="Assets\Brand\app.ico">
+      <LogicalName>ChuaHardwareShop.app.ico</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
 

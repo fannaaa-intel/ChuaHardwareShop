@@ -88,14 +88,17 @@ Public NotInheritable Class PurchaseOrderPrinter
             Dim y As Single = m.Top
             Dim right As New StringFormat With {.Alignment = StringAlignment.Far}
 
-            ' Header: store on the left, title and number on the right.
-            g.DrawString(AppSettings.StoreName, _fStore, ink, m.Left, y)
+            ' Header: logo mark and store on the left, title and number on the right.
+            Dim markH = 56.0F
+            BrandMark.Draw(g, New RectangleF(m.Left, y, markH * BrandMark.AspectRatio, markH), BrandMark.BrandColor)
+            Dim textX = m.Left + markH * BrandMark.AspectRatio + 14.0F
+            g.DrawString(AppSettings.StoreName, _fStore, ink, textX, y)
             g.DrawString("PURCHASE ORDER", _fTitle, ink, m.Right, y - 4, right)
             y += 26
-            If Not String.IsNullOrWhiteSpace(AppSettings.StoreAddress) Then g.DrawString(AppSettings.StoreAddress, _fBody, muted, m.Left, y)
+            If Not String.IsNullOrWhiteSpace(AppSettings.StoreAddress) Then g.DrawString(AppSettings.StoreAddress, _fBody, muted, textX, y)
             g.DrawString(_po.PoNo, _fBold, ink, m.Right, y + 8, right)
             y += 18
-            If Not String.IsNullOrWhiteSpace(AppSettings.Tin) Then g.DrawString("TIN: " & AppSettings.Tin, _fBody, muted, m.Left, y)
+            If Not String.IsNullOrWhiteSpace(AppSettings.Tin) Then g.DrawString("TIN: " & AppSettings.Tin, _fBody, muted, textX, y)
             y += 30
 
             If _page = 1 Then

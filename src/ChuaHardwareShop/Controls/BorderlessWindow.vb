@@ -22,6 +22,8 @@ Public Class BorderlessWindow
         Font = Theme.FontBody
         DoubleBuffered = True
         AutoScaleMode = AutoScaleMode.None
+        Dim appIcon = BrandMark.AppIcon
+        If appIcon IsNot Nothing Then Icon = appIcon
     End Sub
 
     ''' <summary>When True the edges resize the window and dragging handles maximize.</summary>

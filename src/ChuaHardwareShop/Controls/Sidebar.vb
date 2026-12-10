@@ -286,15 +286,9 @@ Public Class Sidebar
     End Enum
 
     Private Sub PaintBrand(g As Graphics, p As ModulePalette)
+        ' The logo keeps the brand indigo in every module, like the app icon.
         Dim logo As New Rectangle(If(_collapsed, (Width - 40) \ 2, SidePad + 6), (BrandHeight - 40) \ 2, 40, 40)
-        g.SmoothingMode = SmoothingMode.AntiAlias
-        Using path = UiHelpers.RoundedRect(New RectangleF(logo.X, logo.Y, logo.Width, logo.Height), 10.0F)
-            Using b As New SolidBrush(p.Accent)
-                g.FillPath(b, path)
-            End Using
-        End Using
-        g.SmoothingMode = SmoothingMode.None
-        Icons.Draw(g, Icons.Wrench, logo, Color.White, 15.0F)
+        BrandMark.DrawTile(g, New RectangleF(logo.X, logo.Y, logo.Width, logo.Height), BrandMark.BrandColor, 10.0F)
         If _collapsed Then Return
 
         Dim textX = logo.Right + 12

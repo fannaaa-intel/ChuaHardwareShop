@@ -17,6 +17,8 @@ Public Enum ReceiptStyle
     Blank
     ''' <summary>Small Muted-size text (footer, fine print).</summary>
     Small
+    ''' <summary>The Chua Hardware logo mark, centered (the line's text is ignored).</summary>
+    Logo
 End Enum
 
 ''' <summary>One line of a receipt: text on the left, an optional amount on the right.</summary>
@@ -77,6 +79,7 @@ Public NotInheritable Class ReceiptPrinter
 
     ''' <summary>Store header: name, address, TIN line.</summary>
     Private Shared Sub AddStoreHeader(lines As List(Of ReceiptLine))
+        lines.Add(New ReceiptLine("", style:=ReceiptStyle.Logo))
         lines.Add(New ReceiptLine(AppSettings.StoreName, style:=ReceiptStyle.Big))
         If Not String.IsNullOrWhiteSpace(AppSettings.StoreAddress) Then lines.Add(New ReceiptLine(AppSettings.StoreAddress, style:=ReceiptStyle.Center))
         If Not String.IsNullOrWhiteSpace(AppSettings.Tin) Then
@@ -309,6 +312,11 @@ Public NotInheritable Class ReceiptPrinter
                     Select Case line.Style
                         Case ReceiptStyle.Blank
                             y += lineH * 0.6F
+                        Case ReceiptStyle.Logo
+                            ' Solid black: thermal printers have no grays.
+                            Dim markH = If(_paperMm = Paper58, 8.0F, 10.0F)
+                            If draw Then BrandMark.Draw(g, New RectangleF(SideMarginMm, y, width, markH), Color.Black)
+                            y += markH + lineH * 0.4F
                         Case ReceiptStyle.Divider
                             y += lineH * 0.35F
                             If draw Then

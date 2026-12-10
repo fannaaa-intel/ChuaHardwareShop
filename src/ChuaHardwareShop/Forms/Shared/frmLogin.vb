@@ -361,27 +361,19 @@ Public Class frmLogin
             Next
         End Using
 
-        ' Wrench watermark, gently rocking and floating.
+        ' Logo-mark watermark, gently rocking and floating.
         Dim state = g.Save()
         g.TranslateTransform(w - 80 + mx * 18, h - 190 + CSng(6 * Math.Sin(ms / 1700.0)) + my * 12)
         g.RotateTransform(CSng(-8 + 6 * Math.Sin(ms / 2300.0)))
-        Using wb As New SolidBrush(Theme.WithAlpha(p.Accent, 20)), center As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
-            g.TextRenderingHint = Drawing.Text.TextRenderingHint.AntiAlias
-            g.DrawString(Icons.Wrench, Icons.GetFont(150.0F), wb, 0, 0, center)
-        End Using
+        BrandMark.Draw(g, New RectangleF(-80, -115, 160, 230), Theme.WithAlpha(BrandMark.BrandColor, 20))
         g.Restore(state)
 
-        ' Logo and name, small, at the top.
+        ' Logo and name, small, at the top (layout of logo\Chua Hardware logo horizontal.png).
         Dim logo As New Rectangle(44, 44, 40, 40)
-        g.SmoothingMode = SmoothingMode.AntiAlias
-        Using path = UiHelpers.RoundedRect(New RectangleF(logo.X, logo.Y, logo.Width, logo.Height), 10.0F)
-            Using b As New SolidBrush(p.Accent)
-                g.FillPath(b, path)
-            End Using
-        End Using
-        Icons.Draw(g, Icons.Wrench, logo, Color.White, 15.0F)
-        TextRenderer.DrawText(g, "Chua Hardware Shop", Theme.FontBodySemibold, New Rectangle(logo.Right + 12, logo.Y, 260, logo.Height), Theme.Ink,
-                              TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPrefix)
+        BrandMark.DrawTile(g, New RectangleF(logo.X, logo.Y, logo.Width, logo.Height), BrandMark.BrandColor, 10.0F)
+        Dim nameFlags = TextFormatFlags.Left Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPrefix Or TextFormatFlags.NoPadding
+        TextRenderer.DrawText(g, "Chua Hardware", Theme.FontBodySemibold, New Rectangle(logo.Right + 12, logo.Y + 2, 260, 20), Theme.Ink, nameFlags)
+        TextRenderer.DrawText(g, "APARRI, CAGAYAN", Theme.FontCaption, New Rectangle(logo.Right + 12, logo.Y + 22, 260, 16), Theme.Muted, nameFlags)
 
         ' Live chip: pulsing dot + greeting + the time, ticking with the clock.
         Dim nowTime = DateTime.Now
