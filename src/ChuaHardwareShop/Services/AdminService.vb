@@ -26,6 +26,10 @@ Public Class AdminService
     Private ReadOnly _audit As New AuditLogRepository()
     Private ReadOnly _procurement As New ProcurementService()
     Private ReadOnly _inventory As New InventoryService()
+    Private ReadOnly _sales As New SaleRepository()
+
+    ''' <summary>How far back the Approvals page lists sale voids for review.</summary>
+    Public Const VoidReviewDays As Integer = 30
 
     Private Shared Sub RequireAdmin()
         If Not Session.IsAdmin Then Throw New UnauthorizedAccessException("Only an Admin can do this.")
@@ -336,6 +340,10 @@ Public Class AdminService
             Case ApprovalKind.PurchaseOrder
                 Return _procurement.GetPurchaseOrders({ProcurementStatus.PoForApproval}, Nothing, Nothing).
                     OrderBy(Function(p) p.OrderDate).Select(AddressOf ToItem).ToList()
+            Case ApprovalKind.SaleVoid
+                ' Voids are authorized with an Admin PIN at the counter (Plan.md section 5, link 2); here they are reviewed.
+                Dim f As New SaleFilter With {.Status = SaleStatus.Voided, .FromDate = DateTime.Today.AddDays(-VoidReviewDays)}
+                Return _sales.GetList(f, 500).Select(AddressOf ToItem).ToList()
             Case Else
                 Return _inventory.GetAdjustments(StockAdjustment.StatusPending).
                     OrderBy(Function(a) a.CreatedAt).Select(AddressOf ToItem).ToList()
@@ -405,6 +413,7 @@ Public Class AdminService
     ''' <summary>Approves one item; <paramref name="remarks"/> is optional and saved with the decision.</summary>
     Public Sub Approve(kind As ApprovalKind, id As Integer, remarks As String)
         RequireAdmin()
+        RequireDecidable(kind)
         Dim note = CheckRemarks(remarks, False)
         Select Case kind
             Case ApprovalKind.PurchaseRequest : _procurement.ApprovePurchaseRequest(id, note)
@@ -419,12 +428,19 @@ Public Class AdminService
     ''' </summary>
     Public Sub Reject(kind As ApprovalKind, id As Integer, reason As String)
         RequireAdmin()
+        RequireDecidable(kind)
         Dim why = CheckRemarks(reason, True)
         Select Case kind
             Case ApprovalKind.PurchaseRequest : _procurement.RejectPurchaseRequest(id, why)
             Case ApprovalKind.PurchaseOrder : _procurement.RejectPurchaseOrder(id, why)
             Case Else : _inventory.RejectAdjustment(id, why)
         End Select
+    End Sub
+
+    Private Shared Sub RequireDecidable(kind As ApprovalKind)
+        If kind = ApprovalKind.SaleVoid Then
+            Throw New BusinessRuleException("Sale voids were already authorized with an Admin PIN. They are listed for review only.")
+        End If
     End Sub
 
     Private Shared Function CheckRemarks(text As String, required As Boolean) As String
@@ -453,6 +469,15 @@ Public Class AdminService
             .Subject = po.SupplierName & " · " & po.ItemCount & If(po.ItemCount = 1, " item", " items"),
             .RequestedBy = po.CreatedByName, .RequestedAt = po.OrderDate, .Amount = po.TotalAmount,
             .Remarks = If(po.Remarks, ""), .StatusText = po.StatusText
+        }
+    End Function
+
+    Private Shared Function ToItem(s As Sale) As ApprovalItem
+        Return New ApprovalItem With {
+            .Kind = ApprovalKind.SaleVoid, .Id = s.SaleId, .DocumentNo = s.InvoiceNo,
+            .Subject = "Cashier " & s.CashierName & " · voided by " & If(s.VoidedByName, "Admin"),
+            .RequestedBy = s.CashierName, .RequestedAt = s.SaleDate, .Amount = s.Total,
+            .Remarks = If(s.VoidReason, ""), .StatusText = "Voided"
         }
     End Function
 

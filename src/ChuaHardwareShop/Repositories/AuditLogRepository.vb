@@ -3,8 +3,24 @@ Option Explicit On
 
 Imports MySqlConnector
 
-''' <summary>Reads audit_logs (rows are written only by <see cref="AuditLogger"/>).</summary>
+''' <summary>SQL for audit_logs. Rows are written only through <see cref="AuditLogger"/> (it builds the parameters).</summary>
 Public Class AuditLogRepository
+
+    Private Const InsertSql As String =
+        "INSERT INTO audit_logs (user_id, module, action, details) VALUES (@user_id, @module, @action, @details);"
+
+    ''' <summary>Inside the caller's transaction: the row commits or rolls back with the action.</summary>
+    Friend Shared Sub Insert(cn As MySqlConnection, tx As MySqlTransaction, parameters As MySqlParameter())
+        Db.ExecuteNonQuery(cn, tx, InsertSql, parameters)
+    End Sub
+
+    Friend Shared Sub Insert(parameters As MySqlParameter())
+        Db.ExecuteNonQuery(InsertSql, parameters)
+    End Sub
+
+    Friend Shared Function InsertAsync(parameters As MySqlParameter()) As Task
+        Return Db.ExecuteNonQueryAsync(InsertSql, parameters)
+    End Function
 
     Private Const SelectColumns As String =
         "SELECT l.log_id, l.user_id, u.username, u.full_name, l.module, l.action, l.details, l.created_at " &

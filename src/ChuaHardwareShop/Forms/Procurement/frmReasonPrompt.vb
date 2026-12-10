@@ -12,6 +12,7 @@ Public Class frmReasonPrompt
     Public Sub New(title As String, subtitle As String, buttonText As String, placeholder As String, note As String, action As Action(Of String))
         MyBase.New(title, subtitle, New Size(560, 330), buttonText)
         _action = action
+        EnterKey = DialogEnterKey.Save
         _txtReason = NewTextBox(placeholder, 200)
         Dim grid = AddFieldGrid(1, 1)
         AddField(grid, "Reason", _txtReason, 0, 0)

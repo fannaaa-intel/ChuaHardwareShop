@@ -41,15 +41,11 @@ Public NotInheritable Class NumberSeries
             Throw New ArgumentNullException(NameOf(tx), "NextNumber must run inside the caller's transaction (Db.RunInTransaction).")
         End If
 
-        Dim rows = Db.ExecuteDataTable(cn, tx,
-            "SELECT prefix, last_number, `year`, NOW() AS db_now " &
-            "FROM number_series WHERE series_key = @key FOR UPDATE;",
-            Db.P("@key", seriesKey))
-        If rows.Rows.Count = 0 Then
+        Dim row = NumberSeriesRepository.Lock(cn, tx, seriesKey)
+        If row Is Nothing Then
             Throw New InvalidOperationException("Number series """ & seriesKey & """ is missing from the number_series table.")
         End If
 
-        Dim row = rows.Rows(0)
         Dim prefix = Convert.ToString(row("prefix"), CultureInfo.InvariantCulture)
         Dim lastNumber = Convert.ToInt32(row("last_number"), CultureInfo.InvariantCulture)
         Dim seriesYear = Convert.ToInt32(row("year"), CultureInfo.InvariantCulture)
@@ -61,9 +57,7 @@ Public NotInheritable Class NumberSeries
         End If
         Dim nextValue = lastNumber + 1
 
-        Db.ExecuteNonQuery(cn, tx,
-            "UPDATE number_series SET last_number = @n, `year` = @y WHERE series_key = @key;",
-            Db.P("@n", nextValue), Db.P("@y", seriesYear), Db.P("@key", seriesKey))
+        NumberSeriesRepository.Save(cn, tx, seriesKey, nextValue, seriesYear)
 
         Return BuildNumber(seriesKey, prefix, nextValue, dbNow)
     End Function

@@ -81,13 +81,6 @@ Public NotInheritable Class PageCatalog
             New PageInfo("procurement.prices", "Price history", AppModule.Procurement, Icons.Tag, Function() New ucPriceHistory()),
             New PageInfo("procurement.reports", "Reports", AppModule.Procurement, Icons.Reports, Function() New ucReportCenter(AppModule.Procurement))
         }
-#If DEBUG Then
-        ' Debug builds only: the dashboard control kit with sample data, in every module's colors.
-        For Each m In {AppModule.Admin, AppModule.POS, AppModule.Inventory, AppModule.Procurement}
-            pages.Add(New PageInfo(m.ToString().ToLowerInvariant() & ".demo", "UI kit preview", m, Icons.Palette,
-                                   Function() New ucDashboardDemo()))
-        Next
-#End If
         Return pages
     End Function
 

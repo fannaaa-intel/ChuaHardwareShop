@@ -1,6 +1,16 @@
 Option Strict On
 Option Explicit On
 
+''' <summary>What plain Enter does in a <see cref="DialogBase"/> text field.</summary>
+Public Enum DialogEnterKey
+    ''' <summary>Enter in a text field moves to the next field (default: a half-filled form is never sent by accident).</summary>
+    NextField
+    ''' <summary>Enter in a text field saves (one-field prompts, Payment).</summary>
+    Save
+    ''' <summary>The dialog handles Enter itself.</summary>
+    Custom
+End Enum
+
 ''' <summary>
 ''' Base of the app's edit dialogs: borderless white window with a 1 px frame, title + subtitle on top,
 ''' a <see cref="Body"/> for the fields, and a footer with an error line, Cancel and one accent button.
@@ -184,14 +194,64 @@ Public Class DialogBase
         UseWaitCursor = busy
     End Sub
 
-    ''' <summary>Ctrl+Enter saves from any field.</summary>
+    ''' <summary>What plain Enter does in a text field. Ctrl+Enter always saves; Esc always cancels.</summary>
+    Protected Property EnterKey As DialogEnterKey = DialogEnterKey.NextField
+
+    ''' <summary>Keyboard: Esc cancels (CancelButton), Ctrl+Enter saves from any field, Enter in a text field goes to the next field (or saves, see <see cref="EnterKey"/>).</summary>
     Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
         MyBase.OnKeyDown(e)
-        If e.Control AndAlso e.KeyCode = Keys.Enter Then
+        If e.KeyCode <> Keys.Enter OrElse e.Alt OrElse e.Shift Then Return
+        If e.Control Then
             e.SuppressKeyPress = True
             SaveButton.PerformClick()
+            Return
+        End If
+        If EnterKey = DialogEnterKey.Custom Then Return
+        Dim focused = FocusedLeaf()
+        If Not IsPlainField(focused) Then Return
+        e.SuppressKeyPress = True
+        If EnterKey = DialogEnterKey.Save Then
+            SaveButton.PerformClick()
+        Else
+            SelectNextControl(focused, True, True, True, True)
         End If
     End Sub
+
+    Private Function FocusedLeaf() As Control
+        Dim c As Control = Me
+        While TypeOf c Is ContainerControl AndAlso DirectCast(c, ContainerControl).ActiveControl IsNot Nothing
+            c = DirectCast(c, ContainerControl).ActiveControl
+        End While
+        ' ActiveControl stops at plain containers (Panel, ModernTextBox): follow the focus down.
+        Dim found = True
+        While found
+            found = False
+            For Each child As Control In c.Controls
+                If child.ContainsFocus Then
+                    c = child
+                    found = True
+                    Exit For
+                End If
+            Next
+        End While
+        Return c
+    End Function
+
+    ''' <summary>A single-line text field, number or date box that has no Enter behavior of its own.</summary>
+    Private Shared Function IsPlainField(c As Control) As Boolean
+        If c Is Nothing Then Return False
+        Dim tb = TryCast(c, TextBoxBase)
+        Dim ok = (tb IsNot Nothing AndAlso Not tb.Multiline) OrElse TypeOf c Is NumericUpDown OrElse TypeOf c Is DateTimePicker OrElse
+                 (c.Parent IsNot Nothing AndAlso TypeOf c.Parent Is NumericUpDown)
+        If Not ok Then Return False
+        ' Controls that use Enter themselves: the lines editor (add product), combo pop-ups, grids.
+        Dim p = c.Parent
+        While p IsNot Nothing
+            If TypeOf p Is DocumentLinesEditor OrElse TypeOf p Is ModernComboBox OrElse TypeOf p Is DataGridView Then Return False
+            p = p.Parent
+        End While
+        Return True
+    End Function
 
     ''' <summary>1 px frame, since the window has no border.</summary>
     Protected Overrides Sub OnPaint(e As PaintEventArgs)

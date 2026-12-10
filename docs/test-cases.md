@@ -221,3 +221,80 @@ Data used: live database on Dec 10, 2026: 282 sales from Nov 10 to Dec 9 (none y
 | P7-16 | Filters per report | Open each report | Filters as in Plan.md section 9 (e.g. ledger: product, date range, type; audit: user incl. "System (no user)", module, date range); pick lists include inactive products, categories and suppliers | Manual |
 | P7-17 | Empty result | Daily sales for today before any sale | Preview shows the header and a ₱0.00 totals row, no error; CSV has the header and totals line only | Pass (harness: today returns 0 rows with zero totals) / Manual (preview and CSV) |
 | P7-18 | Column gutter | Stock movement ledger | The right-aligned Balance column does not run into the User column beside it (10 pt gutter after a numeric column) | Pass (harness PNG) |
+
+## Phase 8 – Integration test, polish and release
+
+### 8.1 End-to-end integration test (Plan.md section 11)
+
+Run with `powershell -ExecutionPolicy Bypass -File tests\e2e\run-e2e.ps1` (XAMPP MySQL running, solution built). The script imports a fresh copy of `01_schema.sql` + `02_seed.sql` as **`chua_hardware_shop_e2e`** (the real `chua_hardware_shop` database is never touched), then `tests/e2e/E2E.vb` drives the real services (AuthService, AdminService, InventoryService, ProcurementService, SalesService, DashboardService, ReportService) as each role and checks the database after every step.
+
+Last run: 2026-12-10, Debug build, MariaDB (XAMPP) — **39 checks, 0 failed**. Sales/transaction totals in E2E-11 depend on what the seed already holds for today, so the script compares the dashboard and the report against the database instead of a fixed number.
+
+| ID | Module | Steps | Expected | Actual | Pass/Fail |
+|---|---|---|---|---|---|
+| E2E-01 | Admin | Admin signs in, adds a Cashier, an Inventory Clerk and a Procurement Officer | 3 users with those roles; one "Add User" audit row each | Cashier, InventoryClerk, ProcurementOfficer; audit rows present | Pass |
+| E2E-01b | Admin | Admin sets their Admin PIN (needed for step 10) | `admin_pin_hash` set; "Set Admin PIN" audited | Set; audited | Pass |
+| E2E-02 | Inventory | Clerk adds *Cement 40kg*: unit bag, opening stock 10, reorder level 20, reorder qty 50 | stock_qty = 10; ledger OPENING +10, balance 10 | 10; OPENING 10 / 10 | Pass |
+| E2E-03 | Inventory → Procurement | Cement shows in Low stock; Clerk clicks **Create PR** | Listed; PR source LowStock, status Pending, qty 50 | Listed; Pending LowStock 50 | Pass |
+| E2E-03c | Security | Clerk tries to approve the PR | Refused (UnauthorizedAccessException) | Refused | Pass |
+| E2E-04 | Admin | Admin opens Approvals → Purchase requests, approves the PR | PR in the inbox; status Approved; "Approve PR" audited | In inbox; Approved | Pass |
+| E2E-05 | Procurement → Admin | Officer converts the PR (sent for approval); Admin approves the PO; Officer prints it | PR Converted; PO ForApproval → Approved; "Print PO" audited | Converted / ForApproval → Approved; 1 Print PO row | Pass |
+| E2E-06x | Procurement | Try to receive 51 of 50 ordered | Refused, nothing posted | Refused (BusinessRuleException) | Pass |
+| E2E-06 | Procurement → Inventory | Receive 48 good + 2 damaged at ₱232 | stock 58, damaged_qty 2, PO PartiallyReceived, cost ₱232 | 58, 2, PartiallyReceived, 232 | Pass |
+| E2E-07 | Procurement | Return the damaged 2 to the supplier | Damage record ReturnedToSupplier; damaged_qty 0; sellable stock still 58 | ReturnedToSupplier; 0; 58 | Pass |
+| E2E-08x | POS | Cashier tries to sell 500 bags | Refused, stock unchanged | InsufficientStockException; 58 | Pass |
+| E2E-08 | POS → Inventory | Cashier sells 5, cash ₱1,500 | stock 53; ledger SALE −5 balance 53; change ₱175 | 53; SALE −5 / 53; ₱175 | Pass |
+| E2E-09 | POS → Inventory | Customer returns 1 (restock) | stock 54; refund ₱265 | 54; ₱265 | Pass |
+| E2E-10x | POS | Void a second sale (3 bags, GCash) with a wrong PIN | Refused; "Admin PIN Failed" audited | Refused; audited | Pass |
+| E2E-10 | POS → Admin | Void it with the Admin PIN | stock back to 54; sale Voided, voided_by = admin | 54; Voided admin | Pass |
+| E2E-11a | Admin | Admin dashboard, range Today | Sales and Transactions KPIs = completed sales in the DB | Equal (₱6,764.00 / 8 on the last run) | Pass |
+| E2E-11c | Reports | Daily sales report for today | Gross − discounts = dashboard Sales | Equal | Pass |
+| E2E-11d | Reports | Voids and returns report for today | Lists the voided invoice and the RET number | Both listed | Pass |
+| E2E-11e | Admin | Approvals → Sale voids | The voided sale is listed for review | Listed | Pass |
+| E2E-11f | Inventory | Sum of every ledger row for the product | = stock_qty (54) | 54 | Pass |
+| E2E-11g | Admin | Audit log since the start of the run | Add User, Set Admin PIN, Add Product, Opening Stock, Create PR, Approve PR, Create PO, Convert PR, Approve PO, Print PO, Receive Goods, Report Damage, Supplier Return, Complete Sale, Process Return, Admin PIN Failed, Void Sale, Login, Logout | None missing | Pass |
+| E2E-M1 | POS | Print the receipt of step 8 on the thermal printer (or "Microsoft Print to PDF") | 58/80 mm receipt with VAT breakdown; reprint is audited | Not run here (needs a printer) | Manual |
+| E2E-M2 | Procurement | Print the approved PO of step 5 | PO layout with supplier, lines, totals, signatures | Not run here (needs a printer) | Manual |
+
+### 8.2 Phase 8 fixes and polish
+
+| ID | Module | Steps | Expected | Actual | Pass/Fail |
+|---|---|---|---|---|---|
+| P8-01 | Build | Rebuild the solution (Debug) | 0 errors, 0 warnings | 0 errors, 0 warnings | Pass |
+| P8-02 | Shell | Sign in as Admin and open each module's sidebar | No "UI kit preview" item in any module (the demo page is removed from the project) | `PageCatalog` has no `.demo` page (harness P8-R1) | Pass |
+| P8-03 | Admin | Admin → Approvals → **Sale voids** tab | Voids of the last 30 days: invoice, cashier, voided by, amount, reason. No Approve/Reject buttons; double-click opens the sale. Tab label has no count (nothing to decide) | Service side checked (E2E-11e); screen not run here | Manual |
+| P8-04 | Admin | Call Approve/Reject for a SaleVoid item | Refused: "Sale voids were already authorized with an Admin PIN…" | By code review (`AdminService.RequireDecidable`) | Manual |
+| P8-05 | All | Force an unexpected error (e.g. stop MySQL, then click Refresh on a list page) | Friendly message (database: what to check; other: "Something went wrong… details were saved in …\logs"); app keeps running; entry in `%LOCALAPPDATA%\ChuaHardwareShop\logs\error-yyyyMMdd.log` | Log file written (harness P8-R2); message not run here | Manual |
+| P8-06 | All | Background task fails nobody awaited | Logged, app does not close | By code review (`TaskScheduler.UnobservedTaskException`) | Manual |
+| P8-07 | Dashboards | Stop MySQL while a dashboard is open; wait for the 60 s auto-refresh | No pop-up every minute; the failure is written to the error log; manual Refresh still shows the message | By code review | Manual |
+| P8-08 | Dialogs | In Add product, type in Name and press Enter | Focus moves to the next field; nothing is saved | Not run here | Manual |
+| P8-09 | Dialogs | Ctrl+Enter in any field of an edit dialog; Esc | Ctrl+Enter saves; Esc cancels | Not run here | Manual |
+| P8-10 | Dialogs | Reject a PO and press Enter in the reason box | The rejection is sent (one-field prompts save on Enter) | Not run here | Manual |
+| P8-11 | POS | Payment: Enter in Amount tendered (empty) | Sale completes for the exact amount (unchanged behavior) | Not run here | Manual |
+| P8-12 | POS | Void: Enter in PIN, then Enter in reason | PIN → reason → void (unchanged behavior) | Not run here | Manual |
+| P8-13 | Dashboards | Each dashboard at 1366×768 and 1920×1080, maximize/restore | KPI row 4 equal columns, main row ≈65/35, no clipping, no flicker; skeletons on first load | Not run here | Manual |
+
+### 8.3 Code review checklist (Plan.md section 3 rules)
+
+| Rule | How it was checked | Result |
+|---|---|---|
+| No SQL in Forms / UserControls | `grep` for SELECT/INSERT/UPDATE/DELETE outside `Repositories/` | Only `Core/Db.vb` (connection test) and `Core/SchemaUpgrade.vb` (idempotent DDL). SQL in `AuditLogger`, `AppSettings` and `NumberSeries` was moved to `AuditLogRepository`, `SettingsRepository` and the new `NumberSeriesRepository` |
+| `products.stock_qty` changed only by `StockService` | `grep` for writes to stock_qty / damaged_qty | Only `StockRepository.UpdateStockQty` / `UpdateDamagedQty`, called only from `StockService.Apply` / `ApplyDamaged` (both require the caller's transaction) |
+| Multi-table writes in one transaction | Every service write goes through `Db.RunInTransaction`; repository writes take `(cn, tx)` | No write outside a transaction except single-row audit rows for print/export/backup events |
+| Every write is audited | E2E-11g + review of each service write method | All write methods log, inside the same transaction |
+| Option Strict / Explicit | Project-level `OptionStrict On`, `OptionExplicit On`; every file also declares them | 0 warnings |
+| Dashboards never block the UI thread | All four dashboards load with `Await Task.Run(...)`, version-guarded, timer only while visible | OK |
+| Parameterized queries only | Review of `Repositories/` | Only `@param`; dynamic parts are fixed SQL fragments chosen in code |
+
+## ISO/IEC 25010 quality checklist
+
+| Characteristic | Sub-characteristics | Features that show it | Evidence |
+|---|---|---|---|
+| **Functional suitability** | Completeness, correctness, appropriateness | All four modules of Plan.md section 8; the 10 integration links of section 5; VAT breakdown (Regular / VAT-exempt / zero-rated); partial receiving; returns to stock or damaged | E2E-01 … E2E-11 (stock 10 → 58 → 53 → 54 → 51 → 54 as specified); Phase 3–7 tables |
+| **Performance efficiency** | Time behavior, resource use, capacity | Async dashboards with skeletons; one round trip per KPI group; indexes on products(name, barcode), sales(sale_date), stock_movements(product_id, created_at), audit_logs(created_at); paged audit log; product search limit | Dashboards stay responsive while loading (P8-13); seed data holds 282 sales over 30 days and the reports preview them (Phase 7) |
+| **Compatibility** | Co-existence, interoperability | Runs beside XAMPP on Windows 10/11; MariaDB/MySQL via MySqlConnector; CSV export (Excel), PDF export, standard Windows printing (thermal 58/80 mm) | P7 export tests; E2E-M1/M2 |
+| **Interaction capability (usability)** | Recognizability, learnability, operability, user-error protection, engagement, inclusivity | Module color themes (60-30-10); role-based sidebar; keyboard-first POS (F1–F12, Esc, Del); Enter = next field, Ctrl+Enter = save, Esc = cancel in dialogs; empty states on every list; confirmations for irreversible actions (red); plain-language messages that say what to do; user manual per role | P8-08 … P8-12; `docs/user-manual.md` |
+| **Reliability** | Faultlessness, availability, fault tolerance, recoverability | One transaction per business action (a failed sale/receipt changes nothing); row locks (`SELECT … FOR UPDATE`) on stock and number series; global exception handler + error log; backup and restore with a safety copy | E2E-06x, E2E-08x/08y (refused actions leave stock unchanged); P8-05 … P8-07; Phase 6 backup tests |
+| **Security** | Confidentiality, integrity, non-repudiation, accountability, authenticity, resistance | BCrypt passwords and Admin PINs; login lockout after 5 tries; PIN lockout; role checks in every service (not only in the UI); parameterized SQL; audit log of every write, login and failed PIN; the change-password window opens on sign-in while the default password is still in use | E2E-03c, E2E-10x, E2E-11g; Phase 2 login tests |
+| **Maintainability** | Modularity, reusability, analysability, modifiability, testability | Layers Forms → Services → Repositories; one `StockService`; shared controls (KpiCard, ChartCard, ListCard, TableCard, DialogBase, ListPageBase); `Option Strict On`; repeatable E2E script | 8.3 code review checklist; `tests/e2e/run-e2e.ps1` |
+| **Flexibility (portability)** | Adaptability, installability, replaceability | Connection string in `App.config`; settings table (VAT, receipt footer, negative stock, MySQL path); layouts scale from 1366×768 to 1920×1080; schema upgrade on start for older databases | P8-13; Phase 6 settings tests; first-run checklist (release step, Phase 8 item 6 — on hold) |

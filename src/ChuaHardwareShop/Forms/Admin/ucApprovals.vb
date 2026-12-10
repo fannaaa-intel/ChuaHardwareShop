@@ -2,15 +2,16 @@ Option Strict On
 Option Explicit On
 
 ''' <summary>
-''' Approvals inbox (Plan.md 8.1; section 5 rows 4–5): purchase requests, purchase orders and stock adjustments waiting for
-''' an Admin, one tab each with its count. Approve or reject opens <see cref="frmApprovalDecision"/> with the lines and a
+''' Approvals inbox (Plan.md 8.1; section 5 rows 2, 4–5): purchase requests, purchase orders and stock adjustments waiting for
+''' an Admin, one tab each with its count, plus sale voids of the last 30 days for review (they were already authorized
+''' with an Admin PIN at the counter, so that tab has no Approve / Reject; double-click opens the sale). Approve or reject opens <see cref="frmApprovalDecision"/> with the lines and a
 ''' remarks box (optional to approve, required to reject). Decisions run through the owning module's service, so the
 ''' header bell and the other pages see them at once.
 ''' </summary>
 Public Class ucApprovals
     Inherits ListPageBase
 
-    Private Shared ReadOnly TabNames As String() = {"Purchase requests", "Purchase orders", "Stock adjustments"}
+    Private Shared ReadOnly TabNames As String() = {"Purchase requests", "Purchase orders", "Stock adjustments", "Sale voids"}
 
     ''' <summary>Set before navigating here to open a tab; Nothing = the first tab with something waiting.</summary>
     Public Shared Property RequestedTab As ApprovalKind?
@@ -73,14 +74,14 @@ Public Class ucApprovals
         End Try
     End Sub
 
-    ''' <summary>Loads all three lists (they are short), so every tab shows its count.</summary>
+    ''' <summary>Loads all four lists (they are short), so every tab shows its count.</summary>
     Protected Overrides Function BeginLoad() As Func(Of Action)
         Dim current = SelectedItem(Of ApprovalItem)()
         Dim keep = If(_selectId <> 0, _selectId, If(current Is Nothing, 0, current.Id))
         _selectId = 0
         Return Function()
                    Dim loaded As New Dictionary(Of ApprovalKind, List(Of ApprovalItem))
-                   For Each k In {ApprovalKind.PurchaseRequest, ApprovalKind.PurchaseOrder, ApprovalKind.StockAdjustment}
+                   For Each k In {ApprovalKind.PurchaseRequest, ApprovalKind.PurchaseOrder, ApprovalKind.StockAdjustment, ApprovalKind.SaleVoid}
                        loaded(k) = _service.GetPendingApprovals(k)
                    Next
                    Return Sub()
@@ -99,14 +100,14 @@ Public Class ucApprovals
         Dim index = _tabs.SelectedIndex
         If Not _chipsReady Then
             ' First load without a requested tab: open the first tab that has something waiting.
-            Dim firstBusy = Enumerable.Range(0, TabNames.Length).FirstOrDefault(Function(i) _lists(CType(i, ApprovalKind)).Count > 0)
+            Dim firstBusy = Enumerable.Range(0, TabNames.Length).FirstOrDefault(Function(i) IsDecision(CType(i, ApprovalKind)) AndAlso _lists(CType(i, ApprovalKind)).Count > 0)
             index = firstBusy
             _chipsReady = True
         End If
         Dim labels = Enumerable.Range(0, TabNames.Length).Select(
             Function(i)
                 Dim n = _lists(CType(i, ApprovalKind)).Count
-                Return If(n > 0, TabNames(i) & "  " & n, TabNames(i))
+                Return If(n > 0 AndAlso IsDecision(CType(i, ApprovalKind)), TabNames(i) & "  " & n, TabNames(i))
             End Function).ToArray()
         WithTabsQuiet(Sub()
                           _tabs.SetItems(labels)
@@ -120,37 +121,60 @@ Public Class ucApprovals
         If Not _lists.TryGetValue(kind, list) Then Return
         Card.Title = TabNames(CInt(kind))
         Card.SetList(list)
-        Dim total = _lists.Values.Sum(Function(l) l.Count)
-        Card.Subtitle = If(list.Count = 0, "Nothing waiting here", list.Count & " waiting, oldest first") &
-                        If(total > list.Count, " · " & total & " in all tabs", "")
+        Dim total = _lists.Where(Function(kv) IsDecision(kv.Key)).Sum(Function(kv) kv.Value.Count)
+        Dim waiting = If(IsDecision(kind), list.Count, 0)
+        If IsDecision(kind) Then
+            Card.Subtitle = If(list.Count = 0, "Nothing waiting here", list.Count & " waiting, oldest first")
+        Else
+            Card.Subtitle = list.Count & " in the last " & AdminService.VoidReviewDays & " days · authorized with an Admin PIN, for review"
+        End If
+        If total > waiting Then Card.Subtitle &= " · " & total & " waiting in all tabs"
         Card.Grid.Columns("Amount").Visible = kind <> ApprovalKind.StockAdjustment
+        Card.Grid.Columns("RequestedBy").HeaderText = If(kind = ApprovalKind.SaleVoid, "Cashier", "Requested by")
+        Card.Grid.Columns("RequestedAt").HeaderText = If(kind = ApprovalKind.SaleVoid, "Sale date", "Requested")
+        Card.Grid.Columns("AgeText").HeaderText = If(kind = ApprovalKind.SaleVoid, "Age", "Waiting")
         Card.EmptyMessage = Choose(kind, "No purchase requests are waiting for approval.",
                                          "No purchase orders are waiting for approval.",
-                                         "No stock adjustments are waiting for approval.")
+                                         "No stock adjustments are waiting for approval.",
+                                         "No sales were voided in the last " & AdminService.VoidReviewDays & " days.")
+        _btnApprove.Visible = IsDecision(kind)
+        _btnReject.Visible = IsDecision(kind)
         OnSelectionChanged()
     End Sub
 
-    Private Shared Function Choose(kind As ApprovalKind, pr As String, po As String, adj As String) As String
+    Private Shared Function Choose(kind As ApprovalKind, pr As String, po As String, adj As String, void As String) As String
         Select Case kind
             Case ApprovalKind.PurchaseRequest : Return pr
             Case ApprovalKind.PurchaseOrder : Return po
+            Case ApprovalKind.SaleVoid : Return void
             Case Else : Return adj
         End Select
     End Function
 
+    ''' <summary>False for the review-only Sale voids tab.</summary>
+    Private Shared Function IsDecision(kind As ApprovalKind) As Boolean
+        Return kind <> ApprovalKind.SaleVoid
+    End Function
+
     Protected Overrides Sub OnSelectionChanged()
         Dim item = SelectedItem(Of ApprovalItem)()
-        _btnApprove.Enabled = item IsNot Nothing
-        _btnReject.Enabled = item IsNot Nothing
+        Dim canDecide = item IsNot Nothing AndAlso IsDecision(item.Kind)
+        _btnApprove.Enabled = canDecide
+        _btnReject.Enabled = canDecide
     End Sub
 
     Protected Overrides Sub OnRowActivated()
+        Dim item = SelectedItem(Of ApprovalItem)()
+        If item IsNot Nothing AndAlso item.Kind = ApprovalKind.SaleVoid Then
+            frmSaleDetails.ShowFor(OwnerWindow, item.Id)
+            Return
+        End If
         Decide(True)
     End Sub
 
     Private Async Sub Decide(approve As Boolean)
         Dim item = SelectedItem(Of ApprovalItem)()
-        If item Is Nothing Then Return
+        If item Is Nothing OrElse Not IsDecision(item.Kind) Then Return
         Dim details As ApprovalDetails
         UseWaitCursor = True
         Try

@@ -17,12 +17,7 @@ Public NotInheritable Class AppSettings
 
     ''' <summary>Reads every setting from the database again.</summary>
     Public Shared Sub Reload()
-        Dim table = Db.ExecuteDataTable("SELECT setting_key, setting_value FROM settings;")
-        Dim map As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
-        For Each row As DataRow In table.Rows
-            Dim key = Convert.ToString(row("setting_key"), CultureInfo.InvariantCulture)
-            map(key) = If(row.IsNull("setting_value"), "", Convert.ToString(row("setting_value"), CultureInfo.InvariantCulture))
-        Next
+        Dim map = New SettingsRepository().GetAll()
         SyncLock SyncRoot
             _cache = map
         End SyncLock

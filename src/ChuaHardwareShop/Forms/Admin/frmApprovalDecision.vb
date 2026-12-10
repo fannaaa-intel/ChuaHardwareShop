@@ -30,6 +30,7 @@ Public Class frmApprovalDecision
         MyBase.New(If(approve, "Approve ", "Reject ") & details.Item.DocumentNo, details.Item.Subject, New Size(760, 600),
                    If(approve, "Approve", "Reject"))
         _service = service
+        EnterKey = DialogEnterKey.Save
         _details = details
 
         ' Docked top to bottom: facts, warning, lines (fill), remarks. The first control added docks last.

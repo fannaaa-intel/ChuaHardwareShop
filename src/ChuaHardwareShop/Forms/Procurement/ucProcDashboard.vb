@@ -136,7 +136,7 @@ Public Class ucProcDashboard
         Catch ex As Exception
             If IsDisposed OrElse version <> _loadVersion Then Return
             If showSkeletons Then SetLoading(False)
-            If Not quiet Then UiHelpers.ShowFailure("The dashboard could not be loaded.", ex)
+            If quiet Then ErrorLog.Write("Dashboard auto-refresh", ex) Else UiHelpers.ShowFailure("The dashboard could not be loaded.", ex)
             Return
         End Try
         If IsDisposed OrElse version <> _loadVersion Then Return

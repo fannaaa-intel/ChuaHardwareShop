@@ -12,9 +12,6 @@ Imports MySqlConnector
 ''' </summary>
 Public NotInheritable Class AuditLogger
 
-    Private Const InsertSql As String =
-        "INSERT INTO audit_logs (user_id, module, action, details) VALUES (@user_id, @module, @action, @details);"
-
     Private Const MaxActionLength As Integer = 100
     Private Const MaxDetailsLength As Integer = 60000
 
@@ -39,12 +36,12 @@ Public NotInheritable Class AuditLogger
         Dim parameters = BuildParameters(userId, auditModule, action, details)
         If tx IsNot Nothing Then
             ' Part of the caller's unit of work: let any failure roll the whole thing back.
-            Db.ExecuteNonQuery(tx.Connection, tx, InsertSql, parameters)
+            AuditLogRepository.Insert(tx.Connection, tx, parameters)
             Return
         End If
 
         Try
-            Db.ExecuteNonQuery(InsertSql, parameters)
+            AuditLogRepository.Insert(parameters)
         Catch ex As MySqlException
             Trace.TraceWarning("Audit log write failed (" & action & "): " & ex.Message)
         End Try
@@ -53,7 +50,7 @@ Public NotInheritable Class AuditLogger
     ''' <summary>Async log as the signed-in user, outside any transaction.</summary>
     Public Shared Async Function LogAsync(auditModule As AuditModule, action As String, details As String) As Task
         Try
-            Await Db.ExecuteNonQueryAsync(InsertSql, BuildParameters(CurrentUserId(), auditModule, action, details)).ConfigureAwait(False)
+            Await AuditLogRepository.InsertAsync(BuildParameters(CurrentUserId(), auditModule, action, details)).ConfigureAwait(False)
         Catch ex As MySqlException
             Trace.TraceWarning("Audit log write failed (" & action & "): " & ex.Message)
         End Try

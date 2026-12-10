@@ -388,11 +388,15 @@ Public NotInheritable Class UiHelpers
     ''' Reports a failed action. A broken shop rule (<see cref="BusinessRuleException"/>) or a missing
     ''' permission is a warning with just its message; anything else is an error with details.
     ''' </summary>
-    Public Shared Sub ShowFailure(whatFailed As String, ex As Exception)
+    Public Shared Sub ShowFailure(whatFailed As String, ex As Exception, Optional logged As Boolean = False)
         If TypeOf ex Is AggregateException AndAlso ex.InnerException IsNot Nothing Then ex = ex.InnerException
         If TypeOf ex Is BusinessRuleException OrElse TypeOf ex Is UnauthorizedAccessException Then
             ShowWarning(ex.Message)
-        ElseIf TypeOf ex Is MySqlConnector.MySqlException Then
+            Return
+        End If
+        ' Unexpected: keep the full details for the Admin (ErrorLog), show the user a plain message.
+        If Not logged Then ErrorLog.Write(whatFailed, ex)
+        If TypeOf ex Is MySqlConnector.MySqlException Then
             ShowError(whatFailed & Environment.NewLine & Environment.NewLine &
                       Db.DescribeFailure(DirectCast(ex, MySqlConnector.MySqlException)))
         Else

@@ -21,6 +21,7 @@ Public Class frmVoidSale
                    "  ·  " & sale.CashierName & "  ·  " & UiHelpers.FormatPeso(sale.Total), New Size(560, 400), "Void sale")
         _service = service
         _sale = sale
+        EnterKey = DialogEnterKey.Custom   ' PIN -> reason -> void (EnterNext)
         _txtPin.IsPassword = True
         Dim grid = AddFieldGrid(1, 2)
         AddField(grid, "Admin PIN", _txtPin, 0, 0)

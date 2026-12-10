@@ -16,6 +16,7 @@ Friend Module Program
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException)
         AddHandler Application.ThreadException, AddressOf OnThreadException
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf OnUnhandledException
+        AddHandler TaskScheduler.UnobservedTaskException, AddressOf OnUnobservedTaskException
 
         Dim problem As String = Nothing
         If Not Db.TestConnection(problem) Then
@@ -32,18 +33,40 @@ Friend Module Program
         Application.Run(New AppFlowContext())
     End Sub
 
-    ''' <summary>An error on the UI thread: tell the user, log it, keep the app running.</summary>
+    ''' <summary>
+    ''' Global handler for the UI thread: log it, show a friendly message, keep the app running. A broken shop rule shows
+    ''' as a plain warning, a database problem explains what to check, anything else says where the log is.
+    ''' </summary>
     Private Sub OnThreadException(sender As Object, e As ThreadExceptionEventArgs)
-        Trace.TraceError("UI thread exception: " & e.Exception.ToString())
-        UiHelpers.ShowError("Something went wrong. The last action may not have finished.", e.Exception)
+        Dim ex = e.Exception
+        If TypeOf ex Is AggregateException AndAlso ex.InnerException IsNot Nothing Then ex = ex.InnerException
+        If TypeOf ex Is BusinessRuleException OrElse TypeOf ex Is UnauthorizedAccessException Then
+            UiHelpers.ShowWarning(ex.Message)
+            Return
+        End If
+        ErrorLog.Write("UI thread", ex)
+        Try
+            UiHelpers.ShowFailure("Something went wrong and the last action may not have finished." & Environment.NewLine &
+                                  "Please try again. If it keeps happening, tell the Admin (details were saved in " & ErrorLog.Folder & ").", ex,
+                                  logged:=True)
+        Catch
+            ' The message window itself failed: nothing more to do, the error is logged.
+        End Try
+    End Sub
+
+    ''' <summary>A faulted Task nobody awaited: log it and keep running (it must not close the app).</summary>
+    Private Sub OnUnobservedTaskException(sender As Object, e As UnobservedTaskExceptionEventArgs)
+        ErrorLog.Write("Background task", e.Exception)
+        e.SetObserved()
     End Sub
 
     ''' <summary>An error on a worker thread: the runtime ends the app after this, so log and explain.</summary>
     Private Sub OnUnhandledException(sender As Object, e As UnhandledExceptionEventArgs)
         Dim ex = TryCast(e.ExceptionObject, Exception)
-        Trace.TraceError("Unhandled exception: " & If(ex IsNot Nothing, ex.ToString(), Convert.ToString(e.ExceptionObject)))
+        ErrorLog.Write("Worker thread (app closing)", If(ex, New Exception(Convert.ToString(e.ExceptionObject))))
         Try
-            MessageDialog.ShowMessage(Nothing, MessageKind.Error, "A serious error happened and " & UiHelpers.AppTitle & " has to close.",
+            MessageDialog.ShowMessage(Nothing, MessageKind.Error, "A serious error happened and " & UiHelpers.AppTitle & " has to close." &
+                                      Environment.NewLine & "Details were saved in " & ErrorLog.Folder & ".",
                                       "The app has to close", If(ex IsNot Nothing, ex.Message, Nothing))
         Catch
             ' This can run on a worker thread where a window cannot open: fall back to the plain Windows box.

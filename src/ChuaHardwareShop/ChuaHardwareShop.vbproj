@@ -104,6 +104,7 @@
     <Compile Include="Core\AppEnums.vb" />
     <Compile Include="Core\AppSettings.vb" />
     <Compile Include="Core\AuditLogger.vb" />
+    <Compile Include="Core\ErrorLog.vb" />
     <Compile Include="Core\Db.vb" />
     <Compile Include="Core\Icons.vb" />
     <Compile Include="Core\NativeMethods.vb" />
@@ -222,9 +223,6 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Forms\Shared\PlaceholderPage.vb">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="Forms\Shared\ucDashboardDemo.vb">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Forms\Shared\frmChangePassword.vb">
@@ -376,6 +374,7 @@
     <Compile Include="Core\SchemaUpgrade.vb" />
     <Compile Include="Models\Admin.vb" />
     <Compile Include="Repositories\AuditLogRepository.vb" />
+    <Compile Include="Repositories\NumberSeriesRepository.vb" />
     <Compile Include="Repositories\SettingsRepository.vb" />
     <Compile Include="Services\AdminService.vb" />
     <Compile Include="Services\BackupService.vb" />

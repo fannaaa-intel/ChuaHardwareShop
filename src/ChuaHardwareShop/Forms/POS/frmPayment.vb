@@ -62,9 +62,7 @@ Public Class frmPayment
         AddHandler _vatTypes.SelectedIndexChanged, Sub(s, e) VatTypeChanged()
         AddHandler _methods.SelectedIndexChanged, Sub(s, e) MethodChanged()
         AddHandler _txtTendered.TextChanged, Sub(s, e) UpdateChange()
-        For Each box In {_txtTendered, _txtRef, _txtCustomer, _txtTin, _txtAddress, _txtCert}
-            AddHandler box.KeyDown, AddressOf EnterSaves
-        Next
+        EnterKey = DialogEnterKey.Save     ' Enter in any box completes the sale (empty tendered = exact amount)
         VatTypeChanged()
         MethodChanged()
     End Sub
@@ -301,13 +299,6 @@ Public Class frmPayment
         End Select
         Return MyBase.ProcessCmdKey(msg, keyData)
     End Function
-
-    Private Sub EnterSaves(sender As Object, e As KeyEventArgs)
-        If e.KeyCode = Keys.Enter AndAlso Not e.Control Then
-            e.SuppressKeyPress = True
-            SaveButton.PerformClick()
-        End If
-    End Sub
 
     Protected Overrides Function PrepareSave() As Action
         Dim info As New PaymentInfo With {

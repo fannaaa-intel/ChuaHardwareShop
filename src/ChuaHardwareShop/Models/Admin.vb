@@ -308,6 +308,8 @@ Public Enum ApprovalKind
     PurchaseRequest = 0
     PurchaseOrder = 1
     StockAdjustment = 2
+    ''' <summary>Sale voids: already authorized with an Admin PIN at the counter, listed for review only.</summary>
+    SaleVoid = 3
 End Enum
 
 ''' <summary>One item waiting for an Admin decision, as the Approvals page lists it.</summary>
