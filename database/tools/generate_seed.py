@@ -80,7 +80,8 @@ def invno(n, when):
 # ---------------------------------------------------------------------------
 # Master data
 # ---------------------------------------------------------------------------
-CATEGORIES = ["Cement & Aggregates", "Steel & Rebar", "Plumbing", "Electrical", "Paints", "Tools"]
+CATEGORIES = ["Cement & Aggregates", "Steel & Rebar", "Plumbing", "Electrical", "Paints", "Tools",
+              "Lumber & Wood", "Safety Gear"]
 
 SUPPLIERS = [
     # name, contact, phone, email, address, terms
@@ -103,7 +104,7 @@ P = [
     (6, "RB-12MM", False, "Deformed Bar 12 mm x 6 m", 5, "12 mm", 2, "pc", "235.00", "275.00", 30, 80, 2, 5, "rebar", 71),
     (7, "RB-16MM", False, "Deformed Bar 16 mm x 6 m", 5, "16 mm", 2, "pc", "420.00", "485.00", 15, 40, 2, 2, "rebar", 33),
     (8, "TW-16", False, "Tie Wire #16", None, None, 2, "kg", "85.00", "110.00", 20, 50, 2, 6, "kg", 47.5),
-    (9, "CWN-4IN", False, "Common Wire Nails 4 in", None, None, 2, "kg", "78.00", "98.00", 25, 60, 2, 7, "kg", 61),
+    (9, "CWN-4IN", False, "Common Wire Nails 4 in", None, "4 in", 2, "kg", "78.00", "98.00", 25, 60, 2, 7, "kg", 61),
     (10, "PVC-12-3M", True, "PVC Pipe 1/2 in x 3 m", None, "1/2 in", 3, "pc", "95.00", "125.00", 30, 60, 2, 5, "pc", 72),
     (11, "PVC-34-3M", True, "PVC Pipe 3/4 in x 3 m", 10, "3/4 in", 3, "pc", "135.00", "170.00", 20, 40, 2, 3, "pc", 41),
     (12, "PVC-1-3M", True, "PVC Pipe 1 in x 3 m", 10, "1 in", 3, "pc", "190.00", "235.00", 15, 30, 2, 2, "pc", 28),
@@ -115,6 +116,38 @@ P = [
     (18, "PNT-LTX-W4", True, "Latex Paint White 4 L", None, None, 5, "gal", "680.00", "820.00", 8, 24, 3, 3, "gal", 3),
     (19, "PNT-QDE-B1", True, "Quick-Dry Enamel Black 1 L", None, None, 5, "pc", "245.00", "310.00", 10, 24, 3, 3, "pc1", 23),
     (20, "TL-HAM16", True, "Claw Hammer 16 oz Steel Handle", None, None, 6, "pc", "280.00", "365.00", 5, 10, 2, 2, "pc1", 12),
+    # ---- Expanded catalogue (#21+). Prices checked against PH retail listings (Dec 2026).
+    # Blue PVC water fittings, 1/2 in unless stated (sold loose per piece)
+    (21, "PVC-CPL-12", False, "Blue PVC Coupling 1/2 in", None, None, 3, "pc", "7.00", "10.00", 30, 100, 2, 5, "fit", 85),
+    (22, "PVC-ELB-12", False, "Blue PVC Elbow 90° 1/2 in", None, "1/2 in", 3, "pc", "8.50", "12.00", 40, 150, 2, 6, "fit", 120),
+    (23, "PVC-ELB-34", False, "Blue PVC Elbow 90° 3/4 in", 22, "3/4 in", 3, "pc", "12.00", "18.00", 25, 100, 2, 3, "fit", 64),
+    (24, "PVC-E45-12", False, "Blue PVC Elbow 45° 1/2 in", None, None, 3, "pc", "10.00", "15.00", 15, 50, 2, 2, "fit", 38),
+    (25, "PVC-TEE-12", False, "Blue PVC Tee 1/2 in", None, None, 3, "pc", "10.50", "15.00", 30, 100, 2, 4, "fit", 77),
+    (26, "PVC-TTE-12", False, "Blue PVC Threaded Tee 1/2 in (Female Thread)", None, None, 3, "pc", "13.00", "18.00", 15, 50, 2, 2, "fit", 33),
+    (27, "PVC-TEL-12", False, "Blue PVC Threaded Elbow 1/2 in (Female Thread)", None, None, 3, "pc", "11.00", "15.00", 20, 60, 2, 3, "fit", 46),
+    (28, "PVC-CAP-12", False, "Blue PVC Cap 1/2 in", None, None, 3, "pc", "6.50", "10.00", 20, 60, 2, 2, "fit", 52),
+    (29, "PVC-PLG-12", False, "Blue PVC Plug 1/2 in (Male Thread)", None, None, 3, "pc", "6.50", "10.00", 15, 50, 2, 2, "fit", 41),
+    (30, "PVC-MA-12", False, "Blue PVC Male Adaptor 1/2 in", None, None, 3, "pc", "7.00", "10.00", 30, 100, 2, 4, "fit", 69),
+    (31, "PVC-FA-12", False, "Blue PVC Female Adaptor 1/2 in", None, None, 3, "pc", "8.00", "12.00", 25, 80, 2, 3, "fit", 58),
+    (32, "PVC-UNP-12", False, "Blue PVC Union Patente 1/2 in", None, None, 3, "pc", "38.00", "55.00", 10, 30, 2, 2, "pc1", 22),
+    (33, "PVC-BV-12", True, "PVC Ball Valve 1/2 in (Red Handle)", None, None, 3, "pc", "60.00", "85.00", 10, 30, 2, 2, "pc1", 26),
+    # Black polyethylene water line, cut from 100 m rolls
+    (34, "PE-12-SDR11", False, "PE Water Pipe 1/2 in SDR-11 Black (per meter)", None, None, 3, "m", "12.50", "18.00", 100, 300, 2, 3, "m", 260),
+    # Polyethylene water storage tanks (vertical)
+    (35, "TNK-PE-500", True, "Bestank Polyethylene Water Tank 500 L", None, "500 L", 3, "pc", "4600.00", "5450.00", 2, 4, 1, 1, "tank", 5),
+    (36, "TNK-PE-1000", True, "Bestank Polyethylene Water Tank 1000 L", 35, "1000 L", 3, "pc", "8350.00", "9850.00", 2, 4, 1, 2, "tank", 4),
+    # Coco lumber, 10 ft lengths
+    (37, "LBR-CC-2X2", False, "Coco Lumber 2 x 2 in x 10 ft", None, "2 x 2 in", 7, "pc", "92.00", "120.00", 40, 150, 1, 4, "lumber", 118),
+    (38, "LBR-CC-2X3", False, "Coco Lumber 2 x 3 in x 10 ft", 37, "2 x 3 in", 7, "pc", "165.00", "210.00", 30, 100, 1, 4, "lumber", 86),
+    (39, "LBR-CC-2X4", False, "Coco Lumber 2 x 4 in x 10 ft", 37, "2 x 4 in", 7, "pc", "225.00", "280.00", 30, 100, 1, 4, "lumber", 74),
+    # More nail sizes (variations of #9) and screws
+    (40, "CWN-2IN", False, "Common Wire Nails 2 in", 9, "2 in", 2, "kg", "86.00", "108.00", 20, 50, 2, 4, "kg", 44),
+    (41, "CWN-3IN", False, "Common Wire Nails 3 in", 9, "3 in", 2, "kg", "82.00", "102.00", 20, 50, 2, 4, "kg", 52.5),
+    (42, "SCR-ST3519", True, "Lotus Self-Tapping Screw ST3.5 x 19 mm Pan Head (50 pcs/pack)", None, None, 2, "pc", "48.00", "65.00", 10, 30, 2, 3, "pcs", 27),
+    # Safety gear and hand tools
+    (43, "SFT-GLV-XL", True, "Ingco Work Gloves Synthetic Leather XL (pair)", None, None, 8, "pc", "175.00", "235.00", 6, 12, 2, 3, "pc1", 14),
+    (44, "TL-HKS12", True, "Hacksaw Frame 12 in (300 mm) with 24 TPI Blade", None, None, 6, "pc", "185.00", "245.00", 4, 10, 2, 2, "pc1", 9),
+    (45, "TL-HKB12", True, "Hacksaw Blade 12 in 24 TPI HSS", None, None, 6, "pc", "25.00", "38.00", 15, 50, 2, 2, "pcs", 41),
 ]
 PROD = {}
 for row in P:
@@ -125,26 +158,32 @@ for row in P:
 LOW_STOCK = {1, 13, 18}   # cement, teflon tape, latex paint end below reorder level
 
 
-def sale_qty(style):
+def sale_qty(style, rng=random):
     if style == "bag":
-        return qty(random.choice([1, 1, 2, 2, 3, 4, 5, 5, 10]))
+        return qty(rng.choice([1, 1, 2, 2, 3, 4, 5, 5, 10]))
     if style == "bag6":
-        return qty(random.randint(1, 6))
+        return qty(rng.randint(1, 6))
     if style == "chb":
-        return qty(random.choice([10, 20, 25, 30, 50, 50, 100]))
+        return qty(rng.choice([10, 20, 25, 30, 50, 50, 100]))
     if style == "rebar":
-        return qty(random.choice([1, 2, 2, 4, 5, 6, 10]))
+        return qty(rng.choice([1, 2, 2, 4, 5, 6, 10]))
     if style == "kg":
-        return qty(random.choice(["0.5", "1", "1", "1.5", "2", "2.5", "3", "5"]))
+        return qty(rng.choice(["0.5", "1", "1", "1.5", "2", "2.5", "3", "5"]))
     if style == "m":
-        return qty(random.choice([5, 10, 10, 15, 20, 25, 30, "7.5", 50]))
+        return qty(rng.choice([5, 10, 10, 15, 20, 25, 30, "7.5", 50]))
     if style == "gal":
-        return qty(random.choice([1, 1, 1, 2]))
+        return qty(rng.choice([1, 1, 1, 2]))
     if style == "pc1":
-        return qty(random.choice([1, 1, 1, 2]))
+        return qty(rng.choice([1, 1, 1, 2]))
     if style == "pcs":
-        return qty(random.choice([1, 1, 2, 3, 5]))
-    return qty(random.choice([1, 1, 2, 2, 3, 4, 6]))
+        return qty(rng.choice([1, 1, 2, 3, 5]))
+    if style == "fit":
+        return qty(rng.choice([1, 1, 2, 2, 3, 4, 5, 6, 10]))
+    if style == "tank":
+        return qty(1)
+    if style == "lumber":
+        return qty(rng.choice([1, 2, 4, 5, 6, 10, 12, 20]))
+    return qty(rng.choice([1, 1, 2, 2, 3, 4, 6]))
 
 
 # ---------------------------------------------------------------------------
@@ -173,7 +212,7 @@ log(OPENING_DAY - 1, hm(9), ADMIN, "Admin", "Create User", "Created user cashier
 log(OPENING_DAY - 1, hm(9, 2), ADMIN, "Admin", "Create User", "Created user clerk1 (InventoryClerk)")
 log(OPENING_DAY - 1, hm(9, 4), ADMIN, "Admin", "Create User", "Created user procurement1 (ProcurementOfficer)")
 log(OPENING_DAY - 1, hm(9, 10), ADMIN, "Admin", "Update Settings", "Store information, VAT 12%, default reorder level 10")
-log(OPENING_DAY, hm(7, 30), ADMIN, "Inventory", "Opening Stock", "Posted opening balances for 20 products")
+log(OPENING_DAY, hm(7, 30), ADMIN, "Inventory", "Opening Stock", f"Posted opening balances for {len(PROD)} products")
 
 # ---- opening ----------------------------------------------------------------
 for pid in PROD:
@@ -273,13 +312,19 @@ def add_adjust(day, sec, pid, q, reason, status, by=CLERK):
 
 
 # Older restocks (one per month) so the monthly purchases chart has history.
-po = add_po(-140, hm(9), 1, "Received", [(1, 100), (2, 80), (3, 80), (4, 800)], old_cost=True)
-add_gr(po, -137, hm(10), [(1, 100, 0), (2, 80, 0), (3, 80, 0), (4, 800, 0)])
+# New catalogue items (#21+) ride on these existing orders so PO/GR numbers stay as documented.
+NEW_PO1 = [(35, 5), (36, 3), (37, 60), (38, 60), (39, 60)]
+NEW_PO2 = [(21, 120), (22, 80), (23, 80), (24, 30), (25, 50), (26, 50), (27, 70), (28, 40), (29, 40),
+           (30, 100), (31, 70), (32, 25), (33, 25), (34, 300), (40, 30), (41, 40), (42, 20), (43, 10),
+           (44, 6), (45, 30)]
+po = add_po(-140, hm(9), 1, "Received", [(1, 100), (2, 80), (3, 80), (4, 800)] + NEW_PO1, old_cost=True)
+add_gr(po, -137, hm(10), [(1, 100, 0), (2, 80, 0), (3, 80, 0), (4, 800, 0)] + [(p, q, 0) for p, q in NEW_PO1])
 po = add_po(-110, hm(9), 2, "Received",
-            [(5, 150), (6, 120), (7, 40), (8, 50), (9, 80), (10, 60), (11, 40), (12, 30), (13, 40), (14, 20), (20, 15)],
-            old_cost=True)
+            [(5, 150), (6, 120), (7, 40), (8, 50), (9, 80), (10, 60), (11, 40), (12, 30), (13, 40), (14, 20), (20, 15)]
+            + NEW_PO2, old_cost=True)
 add_gr(po, -106, hm(14), [(5, 150, 0), (6, 120, 0), (7, 40, 0), (8, 50, 0), (9, 80, 0), (10, 60, 0),
-                          (11, 40, 0), (12, 30, 0), (13, 40, 0), (14, 20, 0), (20, 15, 0)])
+                          (11, 40, 0), (12, 30, 0), (13, 40, 0), (14, 20, 0), (20, 15, 0)]
+       + [(p, q, 0) for p, q in NEW_PO2])
 po = add_po(-80, hm(9), 3, "Received", [(15, 600), (16, 60), (17, 120), (18, 10), (19, 40)], old_cost=True)
 add_gr(po, -77, hm(11), [(15, 600, 0), (16, 60, 0), (17, 120, 0), (18, 10, 0), (19, 40, 0)])
 po = add_po(-50, hm(9), 1, "Received", [(4, 600), (2, 60), (3, 60)], old_cost=True)
@@ -300,12 +345,14 @@ gr = add_gr(po, -15, hm(13), [(17, 95, 5), (16, 40, 0), (15, 300, 0)], remarks="
 po6 = po
 pr5 = add_pr(-12, hm(9), CLERK, "Manual", "Rejected", "Request for 16 mm bars", [(7, 50)])
 
-po = add_po(-9, hm(9), 1, "Received", [(2, 40), (3, 40), (4, 500)])
-add_gr(po, -7, hm(10), [(2, 40, 0), (3, 40, 0), (4, 500, 0)])
+po = add_po(-9, hm(9), 1, "Received", [(2, 40), (3, 40), (4, 500), (39, 50), (37, 40)])
+add_gr(po, -7, hm(10), [(2, 40, 0), (3, 40, 0), (4, 500, 0), (39, 50, 0), (37, 40, 0)])
 pr4 = add_pr(-6, hm(15), CLERK, "Manual", "Approved", "Hammers and tie wire for contractor order",
              [(20, 10), (8, 30)])
-po = add_po(-5, hm(9), 2, "PartiallyReceived", [(10, 50), (11, 30), (14, 15), (20, 10)], expected=1)
-add_gr(po, -3, hm(11), [(10, 50, 0), (14, 15, 0)], remarks="3/4 in pipes and hammers to follow")
+po = add_po(-5, hm(9), 2, "PartiallyReceived", [(10, 50), (11, 30), (14, 15), (20, 10), (22, 100), (25, 80)],
+            expected=1)
+add_gr(po, -3, hm(11), [(10, 50, 0), (14, 15, 0), (22, 100, 0), (25, 80, 0)],
+       remarks="3/4 in pipes and hammers to follow")
 po = add_po(-2, hm(10), 3, "Approved", [(18, 24), (19, 24)], expected=3)
 po = add_po(-1, hm(14), 1, "ForApproval", [(1, 200)], expected=5)
 pr3 = add_pr(-1, hm(16), CLERK, "LowStock", "Pending", "Auto-filled from Low Stock list", [(13, 100)])
@@ -338,8 +385,8 @@ add_adjust(-1, hm(17), 8, "-1.5", "Physical count shortage", "Pending")
 # ---------------------------------------------------------------------------
 CUSTOMERS = ["J. Dela Cruz", "R. Mendoza", "L. Pascual", "M. Agustin", "C. Domingo", "A. Ramos", "E. Valdez"]
 sales, sale_items = [], []
-weights = [PROD[p]["w"] for p in PROD]
-pids = list(PROD)
+pids = [p for p in PROD if p <= 20]          # main stream: original 20 products only
+weights = [PROD[p]["w"] for p in pids]
 
 for day in range(-(SALES_DAYS - 1), 1):
     dow = (day + 700) % 7   # not a real weekday; just varies volume through the week
@@ -386,7 +433,48 @@ for day in range(-(SALES_DAYS - 1), 1):
                  status="Completed", voided_by=None, void_reason=None, items=lines)
         sales.append(s)
         ev(day, sec, "sale", sale=s)
+        s["log"] = len(audit)
         log(day, sec, cashier, "POS", "Complete Sale", f"Sale #{sid}, total {total}, {method}")
+
+# ---- Expanded catalogue (#21+) in the same sales ---------------------------------
+# A separate RNG adds these lines, so the main random stream (and so every sale, invoice
+# no., void, return, PR and PO the docs refer to) is unchanged. Customers buying PVC pipe
+# usually pick up fittings; other sales sometimes add one of the new items.
+rng2 = random.Random(20261210)
+PVC_PIPES = {10, 11, 12}
+FITTINGS = list(range(21, 34))
+NEW = [p for p in PROD if p > 20]
+for s in sales:
+    if any(i["pid"] in PVC_PIPES for i in s["items"]) and rng2.random() < 0.8:
+        picks = rng2.choices(FITTINGS, [PROD[p]["w"] for p in FITTINGS], k=rng2.choice([1, 2, 2, 3, 4]))
+    elif rng2.random() < 0.4:
+        picks = rng2.choices(NEW, [PROD[p]["w"] for p in NEW])
+    else:
+        continue
+    for p in picks:
+        if any(i["pid"] == p for i in s["items"]):
+            continue
+        q = sale_qty(PROD[p]["style"], rng2)
+        it = dict(id=len(sale_items) + 1, sale=s["id"], pid=p, q=q, price=PROD[p]["sell"], disc=money(0),
+                  lt=money(PROD[p]["sell"] * q), ret=qty(0))
+        sale_items.append(it)
+        s["items"].append(it)
+    s["subtotal"] = sum((money(i["price"] * i["q"]) for i in s["items"]), D("0"))
+    s["total"] = total = money(s["subtotal"] - s["disc"])
+    s["vatable"] = money(total / D("1.12"))
+    s["vat"] = money(total - s["vatable"])
+    if s["method"] == "Cash":
+        opts = sorted({D(math.ceil(total / x) * x) for x in (1, 20, 50, 100, 500, 1000)})
+        s["paid"] = money(rng2.choice(opts[:3]))
+    else:
+        s["paid"] = total
+    s["change"] = money(s["paid"] - total)
+    k, u, m, a, _ = audit[s["log"]]
+    audit[s["log"]] = (k, u, m, a, f"Sale #{s['id']}, total {total}, {s['method']}")
+# keep sale_item_id in sale order
+sale_items.sort(key=lambda i: (i["sale"], i["id"]))
+for n, i in enumerate(sale_items, 1):
+    i["id"] = n
 
 # Voids
 for day, reason in [(-21, "Wrong items punched"), (-9, "Customer cancelled purchase"), (-2, "Duplicate transaction")]:
@@ -597,7 +685,8 @@ insert("suppliers", ["supplier_id", "name", "contact_person", "phone", "email", 
        [(i + 1, *(sq(x) for x in s), 1) for i, s in enumerate(SUPPLIERS)])
 
 w("-- ---------------------------------------------------------------- products")
-w("-- Variation families: #5 Deformed Bar (10/12/16 mm), #10 PVC Pipe (1/2, 3/4, 1 in).")
+w("-- Variation families: #5 Deformed Bar (10/12/16 mm), #9 Common Wire Nails (4/2/3 in), #10 PVC Pipe (1/2, 3/4, 1 in),")
+w("--   #22 Blue PVC Elbow 90° (1/2, 3/4 in), #35 Polyethylene Water Tank (500/1000 L), #37 Coco Lumber (2x2/2x3/2x4).")
 w("-- Below reorder level: #1 Portland Cement, #13 Teflon Tape, #18 Latex Paint.")
 insert("products", ["product_id", "sku", "barcode", "name", "parent_product_id", "variant_label", "category_id",
                     "unit", "cost_price", "selling_price", "stock_qty", "damaged_qty", "reorder_level",

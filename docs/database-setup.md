@@ -56,6 +56,7 @@ Admin → **Backup** uses XAMPP's own tools:
 ## About the sample data
 
 - All dates are written relative to **the moment you import**: 30 days of sales up to today, purchase orders across the last 5 months, and opening stock 150 days ago. To get fresh "today" data on the dashboards, import both files again.
+- 45 products in 8 categories, from 3 suppliers. Besides cement, steel, electrical and paint, the catalogue has blue PVC fittings, a PVC ball valve, black PE water pipe, polyethylene water tanks, coco lumber, more nail sizes, self-tapping screws, work gloves and hacksaws. Photos of these items are in [`products/`](../products/). Prices are typical Philippine retail (December 2026).
 - `products.stock_qty` always equals the sum of that product's `stock_movements` (each product's first movement is `OPENING`). Three products are below their reorder level: Portland Cement, Teflon Tape and Latex Paint.
 - `02_seed.sql` is generated. To change the sample data, edit `database/tools/generate_seed.py` and run `python database/tools/generate_seed.py`.
 
