@@ -195,3 +195,29 @@ Seed used: PR-2026-0005 (Pending), PO-2026-0011 (For approval, ₱47,000.00), AD
 | P6-26 | Remarks columns | Procurement > Purchase orders; Inventory > Stock adjustment | "Remarks" / "Admin remarks" columns show the approval remarks / rejection reasons | Pass (render) |
 | P6-27 | Admin pages render | Dashboard, Approvals, Users, Settings, Audit log, Backup at 1366×768 | No exceptions; nothing clipped (the "Users" page crash from a combo box creating its handle early is fixed) | Pass (harness screenshots + running app). 1920×1080: Manual (this PC's screen is 1366×768) |
 | P6-28 | Only Admins | Call any AdminService / BackupService method as `cashier1` | "Only an Admin can do this." (Unauthorized); the Admin module is not in the sidebar | Pass (service guard) / Manual |
+
+## Phase 7 – Reports
+
+"Harness" = a console check placed next to the built exe that signs in through Session (as `admin`, then as cashier `Maria Santos`), calls the real ReportService.Run, ReportService.ToCsv and ReportRenderer.RenderPdf for each report, and rasterizes the PDFs to PNG for review. It only reads data; it never calls Print / Export, so it wrote no audit rows. The dashboard figures were checked with the same SQL the dashboards use (DashboardRepository), run in the mysql CLI.
+Data used: live database on Dec 10, 2026: 282 sales from Nov 10 to Dec 9 (none yet today), 20 active products, 11 POs.
+
+| ID | Test | Steps | Expected result | Status |
+|---|---|---|---|---|
+| P7-01 | Solution builds | Rebuild Solution | 0 errors, 0 warnings (Option Strict on) | Pass |
+| P7-02 | ★ Every report renders | Run all 10 reports from Jan 1, 2020 to today and render each to PDF | No exceptions; header shows store name, address, TIN, title, date range (or "As of …" for snapshot reports), "Printed by … on …"; the module accent color only on the header rule; repeated column headers; bold totals row; "Page x of y" footer (ledger 30 pages, audit trail 18) | Pass (harness PDFs) |
+| P7-03 | ★ Sales today = Admin "Sales today" | Daily sales, today to today | Net sales = SUM(total) of Completed sales from today 00:00 (₱0.00 both; Dec 9 alone: ₱4,114.00 both) | Pass (harness + SQL) |
+| P7-04 | ★ Sales by product = sales total | Sales by product and Daily sales, same range (all time; this month) | Amount total = net sales total (₱314,429.00; ₱94,942.00); = SUM of Completed sale line totals; % of sales adds up to 100.0% | Pass (harness + SQL) |
+| P7-05 | ★ Valuation = Inventory "Stock value" | Inventory list and valuation, all categories | Value at cost total = dashboard stock value (₱160,782.26); category subtotals add up to it | Pass (harness + SQL) |
+| P7-06 | ★ Low stock = Admin low-stock KPI | Low stock / out of stock, all categories | Row count = active products at or below reorder level, out of stock included (3 both) | Pass (harness + SQL) |
+| P7-07 | ★ Supplier summary = Procurement "Purchases this month" | Supplier purchase summary, Dec 1 – today | Received value total = good units received × unit cost by receiving date (₱19,600.00 both); Share adds up to 100.0% | Pass (harness + SQL) |
+| P7-08 | Date range inclusive by day | Pick From = To = Dec 9 | Includes Dec 9 00:00:00 to 23:59:59 (query uses `< To + 1 day`); From later than To is swapped, not an error | Pass (harness: Dec 9 = ₱4,114.00) |
+| P7-09 | ★ CSV export | Export CSV of Inventory valuation, Daily sales, Supplier summary | File starts with the UTF-8 BOM (EF BB BF); peso headers say "(₱)"; plain numbers (12220.00, 562.5, 19.1%); dates yyyy-MM-dd; text with commas quoted; last line "Total (n rows)" with the same totals as the preview | Pass (harness CSVs) / Manual (opens in Excel with ₱ shown) |
+| P7-10 | CSV formula guard | A text value starting with = + - @ (e.g. a remark "=SUM(A1)") | Written as `'=SUM(A1)` so Excel shows it as text and does not run it | Pass (code review) / Manual |
+| P7-11 | ★ Cashier sees only own sales | Sign in as a Cashier, open POS > Reports, ask for another cashier | Only the 3 POS reports are listed; the cashier filter is fixed to themselves (Maria: ₱264,351.00 even when cashier 1 is requested) | Pass (harness) |
+| P7-12 | Role access | As a Cashier, run Inventory list and valuation through ReportService | "Your role cannot open the Inventory list and valuation report." (Unauthorized); Admin > Reports shows all 10 cards grouped by module; each module's Reports page shows only its own | Pass (harness: service) / Manual (pages) |
+| P7-13 | ★ Print and export are audited | Print a report; export PDF; export CSV | One "Print Report" / "Export Report" audit row each, in the report's module, with title, range, filters, file name and row count. Preview alone is not logged | Manual |
+| P7-14 | Stale preview | Preview, change a filter, then Print / PDF / CSV without previewing again | The report is run again with the new filters first, so the output matches the filters shown | Manual |
+| P7-15 | Workspace keys | F5; Ctrl+P; Esc | Preview; Print; back to the report cards | Manual |
+| P7-16 | Filters per report | Open each report | Filters as in Plan.md section 9 (e.g. ledger: product, date range, type; audit: user incl. "System (no user)", module, date range); pick lists include inactive products, categories and suppliers | Manual |
+| P7-17 | Empty result | Daily sales for today before any sale | Preview shows the header and a ₱0.00 totals row, no error; CSV has the header and totals line only | Pass (harness: today returns 0 rows with zero totals) / Manual (preview and CSV) |
+| P7-18 | Column gutter | Stock movement ledger | The right-aligned Balance column does not run into the User column beside it (10 pt gutter after a numeric column) | Pass (harness PNG) |

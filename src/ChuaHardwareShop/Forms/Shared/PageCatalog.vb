@@ -63,6 +63,7 @@ Public NotInheritable Class PageCatalog
             New PageInfo("pos.newsale", "New sale", AppModule.POS, Icons.Cart, Function() New ucNewSale()),
             New PageInfo("pos.history", "Sales history", AppModule.POS, Icons.History, Function() New ucSalesHistory()),
             New PageInfo("pos.returns", "Returns", AppModule.POS, Icons.Undo, Function() New ucReturns()),
+            New PageInfo("pos.reports", "Reports", AppModule.POS, Icons.Reports, Function() New ucReportCenter(AppModule.POS)),
             New PageInfo("inventory.dashboard", "Dashboard", AppModule.Inventory, Icons.Dashboard, Function() New ucInvDashboard(), isDashboard:=True),
             New PageInfo("inventory.products", "Products", AppModule.Inventory, Icons.Package, Function() New ucProducts()),
             New PageInfo("inventory.categories", "Categories", AppModule.Inventory, Icons.Tag, Function() New ucCategories(), adminAndClerk),
@@ -70,13 +71,15 @@ Public NotInheritable Class PageCatalog
             New PageInfo("inventory.damaged", "Damaged stock", AppModule.Inventory, Icons.Damaged, Function() New ucDamaged(), adminAndClerk),
             New PageInfo("inventory.ledger", "Stock ledger", AppModule.Inventory, Icons.Ledger, Function() New ucStockLedger()),
             New PageInfo("inventory.lowstock", "Low stock", AppModule.Inventory, Icons.LowStock, Function() New ucLowStock()),
+            New PageInfo("inventory.reports", "Reports", AppModule.Inventory, Icons.Reports, Function() New ucReportCenter(AppModule.Inventory)),
             New PageInfo("procurement.dashboard", "Dashboard", AppModule.Procurement, Icons.Dashboard, Function() New ucProcDashboard(), isDashboard:=True),
             New PageInfo("procurement.suppliers", "Suppliers", AppModule.Procurement, Icons.Supplier, Function() New ucSuppliers()),
             New PageInfo("procurement.requests", "Purchase requests", AppModule.Procurement, Icons.Request, Function() New ucPurchaseRequests()),
             New PageInfo("procurement.orders", "Purchase orders", AppModule.Procurement, Icons.Order, Function() New ucPurchaseOrders()),
             New PageInfo("procurement.receiving", "Receiving", AppModule.Procurement, Icons.Receive, Function() New ucReceiving()),
             New PageInfo("procurement.returns", "Supplier returns", AppModule.Procurement, Icons.Undo, Function() New ucSupplierReturns()),
-            New PageInfo("procurement.prices", "Price history", AppModule.Procurement, Icons.Tag, Function() New ucPriceHistory())
+            New PageInfo("procurement.prices", "Price history", AppModule.Procurement, Icons.Tag, Function() New ucPriceHistory()),
+            New PageInfo("procurement.reports", "Reports", AppModule.Procurement, Icons.Reports, Function() New ucReportCenter(AppModule.Procurement))
         }
 #If DEBUG Then
         ' Debug builds only: the dashboard control kit with sample data, in every module's colors.

@@ -1,12 +1,15 @@
 ﻿Option Strict On
 Option Explicit On
 
-''' <summary>Reports (placeholder until Phase 7).</summary>
+''' <summary>
+''' Admin → Reports (Plan.md 8.1 and section 9): every report of every module as cards, grouped by module.
+''' Each module also has its own Reports page with just its reports (<see cref="ucReportCenter"/>).
+''' </summary>
 Public Class ucReports
-    Inherits PlaceholderPage
+    Inherits ucReportCenter
 
     Public Sub New()
-        MyBase.New(7, "Sales, inventory, procurement and audit reports with print, CSV and PDF export.", Icons.Reports)
+        MyBase.New(Nothing)
     End Sub
 
 End Class
