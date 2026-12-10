@@ -135,6 +135,17 @@ CREATE TABLE products (
         REFERENCES suppliers (supplier_id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- One photo per product (JPEG, shown on the Products gallery, the product dialog and POS).
+-- Kept out of `products` so lists that never show photos stay light.
+CREATE TABLE product_images (
+    product_id      INT UNSIGNED    NOT NULL,
+    image           MEDIUMBLOB      NOT NULL,              -- JPEG, longest side at most 800 px
+    updated_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (product_id),
+    CONSTRAINT fk_product_images_product FOREIGN KEY (product_id)
+        REFERENCES products (product_id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- The stock ledger. One row per change to products.stock_qty.
 -- reference_type / reference_id point at the source document:
 --   'Sale' -> sales, 'SaleReturn' -> sale_returns, 'GoodsReceipt' -> goods_receipts,

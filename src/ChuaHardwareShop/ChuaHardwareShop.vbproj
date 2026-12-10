@@ -123,6 +123,15 @@
     <Compile Include="Models\InventoryDashboardData.vb" />
     <Compile Include="Models\LookupItem.vb" />
     <Compile Include="Models\Product.vb" />
+    <Compile Include="Models\PhotoChange.vb" />
+    <Compile Include="Core\ProductImages.vb" />
+    <Compile Include="Repositories\ProductImageRepository.vb" />
+    <Compile Include="Controls\ProductGallery.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Controls\PhotoPicker.vb">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Models\StockAdjustment.vb" />
     <Compile Include="Models\StockMovement.vb" />
     <Compile Include="Repositories\CategoryRepository.vb" />

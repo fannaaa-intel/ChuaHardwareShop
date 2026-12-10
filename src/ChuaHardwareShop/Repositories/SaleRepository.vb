@@ -39,7 +39,8 @@ Public Class SaleRepository
         "SELECT p.product_id, p.sku, p.barcode, p.name, p.parent_product_id, NULL AS parent_name, p.variant_label, " &
         "       p.category_id, '' AS category_name, p.unit, p.cost_price, p.selling_price, p.stock_qty, p.damaged_qty, " &
         "       p.reorder_level, p.reorder_qty, p.preferred_supplier_id, NULL AS supplier_name, p.is_active, " &
-        "       p.created_at, p.updated_at, 0 AS variation_count " &
+        "       p.created_at, p.updated_at, 0 AS variation_count, " &
+        "       (SELECT pim.updated_at FROM product_images pim WHERE pim.product_id = p.product_id) AS image_updated_at " &
         "FROM products p "
 
     ''' <summary>The active product whose barcode or SKU is exactly <paramref name="code"/>, or Nothing.</summary>

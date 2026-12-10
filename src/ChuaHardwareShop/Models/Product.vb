@@ -44,6 +44,15 @@ Public Class Product
     ''' <summary>How many products are variations of this one.</summary>
     Public Property VariationCount As Integer
 
+    ''' <summary>When the product's photo was last changed; Nothing when it has no photo.</summary>
+    Public Property ImageUpdatedAt As DateTime?
+
+    Public ReadOnly Property HasImage As Boolean
+        Get
+            Return ImageUpdatedAt.HasValue
+        End Get
+    End Property
+
     Public ReadOnly Property IsVariation As Boolean
         Get
             Return ParentProductId.HasValue

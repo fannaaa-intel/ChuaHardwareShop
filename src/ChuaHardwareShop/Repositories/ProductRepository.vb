@@ -25,11 +25,13 @@ Public Class ProductRepository
         "       p.category_id, c.name AS category_name, p.unit, p.cost_price, p.selling_price, p.stock_qty, p.damaged_qty, " &
         "       p.reorder_level, p.reorder_qty, p.preferred_supplier_id, s.name AS supplier_name, p.is_active, " &
         "       p.created_at, p.updated_at, " &
-        "       (SELECT COUNT(*) FROM products v WHERE v.parent_product_id = p.product_id) AS variation_count " &
+        "       (SELECT COUNT(*) FROM products v WHERE v.parent_product_id = p.product_id) AS variation_count, " &
+        "       pim.updated_at AS image_updated_at " &
         "FROM products p " &
         "JOIN categories c ON c.category_id = p.category_id " &
         "LEFT JOIN products pp ON pp.product_id = p.parent_product_id " &
-        "LEFT JOIN suppliers s ON s.supplier_id = p.preferred_supplier_id "
+        "LEFT JOIN suppliers s ON s.supplier_id = p.preferred_supplier_id " &
+        "LEFT JOIN product_images pim ON pim.product_id = p.product_id "
 
     ' Low = at or below the reorder level but above zero; Out = zero or below.
     Private Const StatusCondition As String =
@@ -196,7 +198,8 @@ Public Class ProductRepository
             .IsActive = r.Bool("is_active"),
             .CreatedAt = r.Dt("created_at"),
             .UpdatedAt = r.Dt("updated_at"),
-            .VariationCount = r.Int("variation_count")
+            .VariationCount = r.Int("variation_count"),
+            .ImageUpdatedAt = If(r.IsNull("image_updated_at"), CType(Nothing, DateTime?), r.Dt("image_updated_at"))
         }
     End Function
 

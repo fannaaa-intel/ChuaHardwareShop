@@ -20,9 +20,15 @@ Public Class TableCard
     Private _badgeColumn As String
     Private _badgeHooked As Boolean
     Private _isLoading As Boolean
+    Private ReadOnly _body As New Panel With {.Dock = DockStyle.Fill, .BackColor = Theme.Card, .Padding = New Padding(0, 6, 0, 0)}
+    Private _alternate As Control
+    Private _showAlternate As Boolean
+
+    ''' <summary>Raised when <see cref="IsLoading"/> changes (an alternate view shows its own skeleton).</summary>
+    Public Event IsLoadingChanged As EventHandler
 
     Public Sub New()
-        Dim body As New Panel With {.Dock = DockStyle.Fill, .BackColor = Theme.Card, .Padding = New Padding(0, 6, 0, 0)}
+        Dim body = _body
         body.Controls.Add(_grid)
         body.Controls.Add(_empty)
         body.Controls.Add(_skeleton)
@@ -119,7 +125,40 @@ Public Class TableCard
             Return _isLoading
         End Get
         Set(value As Boolean)
+            Dim changed = _isLoading <> value
             _isLoading = value
+            UpdateView()
+            If changed Then RaiseEvent IsLoadingChanged(Me, EventArgs.Empty)
+        End Set
+    End Property
+
+    ''' <summary>
+    ''' Another view of the same data (the Products gallery), shown instead of the grid while
+    ''' <see cref="ShowAlternate"/> is True. It handles its own loading and empty states.
+    ''' </summary>
+    <Browsable(False), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+    Public Property AlternateView As Control
+        Get
+            Return _alternate
+        End Get
+        Set(value As Control)
+            If _alternate IsNot Nothing Then _body.Controls.Remove(_alternate)
+            _alternate = value
+            If value IsNot Nothing Then
+                value.Dock = DockStyle.Fill
+                _body.Controls.Add(value)
+            End If
+            UpdateView()
+        End Set
+    End Property
+
+    <Browsable(False), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+    Public Property ShowAlternate As Boolean
+        Get
+            Return _showAlternate
+        End Get
+        Set(value As Boolean)
+            _showAlternate = value
             UpdateView()
         End Set
     End Property
@@ -146,6 +185,16 @@ Public Class TableCard
     Private _rowCount As Integer
 
     Private Sub UpdateView()
+        If _alternate IsNot Nothing Then
+            _alternate.Visible = _showAlternate
+            If _showAlternate Then
+                _skeleton.Visible = False
+                _empty.Visible = False
+                _grid.Visible = False
+                _alternate.BringToFront()
+                Return
+            End If
+        End If
         Dim hasRows = _rowCount > 0
         _skeleton.Visible = _isLoading
         _empty.Visible = Not _isLoading AndAlso Not hasRows

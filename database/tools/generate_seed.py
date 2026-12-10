@@ -14,6 +14,7 @@ voids, returns, adjustments, damage) so that:
   * products.damaged_qty = damaged units still on hand
   * purchase_request_items.current_stock_snapshot = stock at the PR's time
 """
+import io
 import math
 import os
 import random
@@ -22,6 +23,54 @@ from decimal import Decimal as D, ROUND_HALF_UP
 random.seed(20261209)
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "02_seed.sql")
+PHOTOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "products")
+
+# Product photos (products/ folder) -> product_images. Box = crop (left, top, right, bottom) in the source photo;
+# the 12 PVC fittings are cut out of one poster. Every seeded product has a photo; products added later without
+# one show a placeholder tile in the app.
+F = "01-pvc-pipe-fittings.png"
+PHOTO_MAP = {
+    21: (F, (112, 200, 228, 305)), 22: (F, (248, 196, 348, 290)), 23: (F, (248, 196, 348, 290)),
+    24: (F, (126, 430, 210, 532)), 25: (F, (362, 168, 460, 285)), 26: (F, (496, 175, 610, 290)),
+    27: (F, (250, 315, 350, 405)), 28: (F, (124, 318, 218, 410)), 29: (F, (512, 312, 600, 405)),
+    30: (F, (370, 310, 478, 405)), 31: (F, (512, 426, 598, 532)), 32: (F, (246, 428, 350, 530)),
+    33: (F, (372, 424, 466, 530)),
+    34: ("04-pe-water-pipe-rolls.png", None),
+    35: ("02-polyethylene-water-tank.png", None), 36: ("02-polyethylene-water-tank.png", None),
+    37: ("03-coco-lumber.png", None), 38: ("03-coco-lumber.png", None), 39: ("03-coco-lumber.png", None),
+    9: ("05-common-wire-nails.png", None), 40: ("05-common-wire-nails.png", None), 41: ("05-common-wire-nails.png", None),
+    42: ("06-self-tapping-screws.png", None),
+    43: ("07-work-gloves.png", None),
+    44: ("08-hacksaw.png", (0, 230, 486, 458)), 45: ("08-hacksaw.png", (0, 230, 486, 458)),
+    # Original 20 products: free-licensed photos from Wikimedia Commons (credits in products/README.md)
+    1: ("09-portland-cement.jpg", None), 2: ("10-washed-sand.jpg", None), 3: ("11-gravel.jpg", None),
+    4: ("12-concrete-hollow-block.jpg", None),
+    5: ("13-deformed-steel-bars.jpg", None), 6: ("13-deformed-steel-bars.jpg", None), 7: ("13-deformed-steel-bars.jpg", None),
+    8: ("14-tie-wire.jpg", None),
+    10: ("15-pvc-pipe.jpg", None), 11: ("15-pvc-pipe.jpg", None), 12: ("15-pvc-pipe.jpg", None),
+    13: ("16-teflon-tape.jpg", None), 14: ("17-gate-valve.jpg", None), 15: ("18-electrical-wire.jpg", None),
+    16: ("19-duplex-outlet.jpg", None), 17: ("20-led-bulb.jpg", None), 18: ("21-latex-paint.jpg", None),
+    19: ("22-enamel-paint.jpg", None), 20: ("23-claw-hammer.jpg", None),
+}
+
+
+def photo_jpeg(name, box):
+    """JPEG bytes for the app: cut-outs get a white margin (4:3), everything is at most 800 px."""
+    from PIL import Image
+    im = Image.open(os.path.join(PHOTOS, name)).convert("RGB")
+    if box:
+        im = im.crop(box)
+        if name == F:   # pad the small cut-outs onto a white 4:3 canvas so nothing is cropped in the gallery
+            w, h = im.size
+            cw = max(w, int(h * 4 / 3)) + 40
+            ch = int(cw * 3 / 4)
+            canvas = Image.new("RGB", (cw, ch), "white")
+            canvas.paste(im, ((cw - w) // 2, (ch - h) // 2))
+            im = canvas
+    im.thumbnail((800, 800))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=85, optimize=True)
+    return buf.getvalue()
 
 # BCrypt cost 11 (generated with BCrypt.Net-Next, verified)
 HASH_ADMIN = "$2a$11$MyHiVbTrsPrIoIkXJiH/aeocNBGb5tBCrcUmSI3gA/zpx2Jvj8BmS"   # admin123
@@ -694,6 +743,16 @@ insert("products", ["product_id", "sku", "barcode", "name", "parent_product_id",
        [(p["id"], sq(p["sku"]), sq(p["barcode"]), sq(p["name"]), p["parent"] or "NULL", sq(p["variant"]),
          p["cat"], sq(p["unit"]), p["cost"], p["sell"], stock[p["id"]], qty(damaged[p["id"]]), p["rl"], p["rq"],
          p["sup"], 1, ts(OPENING_DAY, hm(7)), ts(OPENING_DAY, hm(7))) for p in PROD.values()])
+
+w("-- ---------------------------------------------------------------- product_images")
+w("-- Photos from the products/ folder (JPEG), one per product. Credits for the Wikimedia Commons photos: products/README.md.")
+_cache = {}
+for pid in sorted(PHOTO_MAP):
+    key = PHOTO_MAP[pid]
+    if key not in _cache:
+        _cache[key] = photo_jpeg(*key)
+    w(f"INSERT INTO product_images (product_id, image, updated_at) VALUES ({pid}, 0x{_cache[key].hex()}, {ts(OPENING_DAY, hm(7))});")
+w("")
 
 w("-- ---------------------------------------------------------------- purchase_requests")
 insert("purchase_requests", ["pr_id", "pr_no", "requested_by", "source", "status", "remarks", "approved_by",

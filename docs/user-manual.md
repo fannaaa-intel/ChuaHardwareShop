@@ -150,9 +150,12 @@ Cards: **Total SKUs**, **Stock value** (at cost), **Low stock**, **Out of stock*
 1. **Inventory › Products › Add product.**
 2. Fill in: name, SKU (unique), barcode (optional), category, unit (pc, kg, m, bag, box, sheet, gal), cost and selling price (selling price includes VAT), reorder level, reorder quantity, preferred supplier.
 3. **Opening stock:** what is on the shelf now. It is posted to the Stock ledger as OPENING.
-4. Save (**Ctrl+Enter**). **Enter** moves between fields, so it never saves a half-filled form.
+4. **Photo (optional):** click the photo box (or **Choose…**), drag a picture file onto it, or copy a picture and press **Ctrl+V** in the box. JPG, PNG, BMP, GIF and TIFF work; phone photos are turned upright and made smaller automatically. **Replace…** changes it and **Remove** deletes it. WEBP and HEIC pictures must be saved as JPG or PNG first.
+5. Save (**Ctrl+Enter**). **Enter** moves between fields, so it never saves a half-filled form.
 
-**Variations** (sizes of the same item): select the main product, **Add variation**, and give the variant label (e.g. "1/2 in", "4 x 8 ft"). Editing a product never changes its stock. Price changes reach the POS at once.
+**Variations** (sizes of the same item): select the main product, **Add variation**, and give the variant label (e.g. "1/2 in", "4 x 8 ft"). A new variation starts with the main product's photo. Editing a product never changes its stock. Price changes reach the POS at once.
+
+**Gallery or list:** the Products page opens as a gallery of photo cards (stock badge, price per unit, stock bar that turns amber when low and red when out). The switch at the top right of the card changes to the table view and back. Click a card to select it, double-click (or **Enter**) to edit; the arrow keys move between cards.
 
 ### 4.3 Categories
 **Inventory › Categories**: **Add category**, **Rename**, **Deactivate**.

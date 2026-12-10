@@ -29,14 +29,18 @@ Public Class frmProductEdit
     Private ReadOnly _txtReorderQty As ModernTextBox = NewTextBox("0", 16)
     Private ReadOnly _txtStock As ModernTextBox = NewTextBox("0", 16)
     Private ReadOnly _note As Label
+    Private ReadOnly _photo As New PhotoPicker With {.Dock = DockStyle.Top, .Height = 226, .Margin = Padding.Empty}
+    Private ReadOnly _btnChoosePhoto As New Button With {.Text = "Choose…", .Height = 34, .Width = 96, .Margin = New Padding(0, 0, 8, 0)}
+    Private ReadOnly _btnRemovePhoto As New Button With {.Text = "Remove", .Height = 34, .Width = 90, .Margin = Padding.Empty}
 
     ''' <summary>The id of the saved product (after OK).</summary>
     Public Property SavedId As Integer
 
     Public Sub New(service As InventoryService, data As ProductEditData)
-        MyBase.New(TitleFor(data), SubtitleFor(data), New Size(840, 600), If(data.IsNew, "Add product", "Save changes"))
+        MyBase.New(TitleFor(data), SubtitleFor(data), New Size(1060, 600), If(data.IsNew, "Add product", "Save changes"))
         _service = service
         _data = data
+        BuildPhotoColumn()
 
         Dim grid = AddFieldGrid(3, 5)
         AddField(grid, "Product name", _txtName, 0, 0, 2)
@@ -57,6 +61,71 @@ Public Class frmProductEdit
         Fill()
         AddHandler _cboParent.SelectedIndexChanged, Sub(s, e) UpdateVariantState()
         UpdateVariantState()
+    End Sub
+
+    ''' <summary>The photo column on the left: the picker, Choose / Remove, and a hint.</summary>
+    Private Sub BuildPhotoColumn()
+        Dim col As New Panel With {.Dock = DockStyle.Left, .Width = 236, .Padding = New Padding(4, 0, 28, 0), .BackColor = Theme.Card}
+        Dim caption As New Label With {
+            .Text = "Photo", .Dock = DockStyle.Top, .Height = 20, .Font = Theme.FontLabelSemibold,
+            .ForeColor = Theme.TextSecondary, .UseMnemonic = False, .Padding = New Padding(2, 0, 0, 0)
+        }
+        Dim buttons As New FlowLayoutPanel With {
+            .Dock = DockStyle.Top, .Height = 46, .Padding = New Padding(0, 8, 0, 0), .WrapContents = False, .BackColor = Theme.Card
+        }
+        UiHelpers.StyleSecondaryButton(_btnChoosePhoto)
+        UiHelpers.StyleSecondaryButton(_btnRemovePhoto)
+        buttons.Controls.Add(_btnChoosePhoto)
+        buttons.Controls.Add(_btnRemovePhoto)
+        Dim hint As New Label With {
+            .Dock = DockStyle.Top, .Height = 84, .Font = Theme.FontCaption, .ForeColor = Theme.Muted, .UseMnemonic = False,
+            .Padding = New Padding(2, 4, 0, 0),
+            .Text = "Shown on the Products gallery. A clear photo on a plain background works best. " &
+                    "Phone photos are turned upright and made smaller automatically."
+        }
+        ' Top-docked controls stack from the last one added, so add bottom to top.
+        col.Controls.Add(hint)
+        col.Controls.Add(buttons)
+        col.Controls.Add(_photo)
+        col.Controls.Add(caption)
+        Body.Controls.Add(col)
+        col.SendToBack()   ' docks first, so it takes the full height left of the fields
+
+        AddHandler _btnChoosePhoto.Click, Sub(s, e) _photo.ChooseFile()
+        AddHandler _btnRemovePhoto.Click, Sub(s, e) _photo.RemovePhoto()
+        AddHandler _photo.PhotoChanged,
+            Sub(s, e)
+                ErrorText = ""
+                UpdatePhotoButtons()
+            End Sub
+        AddHandler _photo.PhotoError, Sub(s, e) ErrorText = e.Message
+        UpdatePhotoButtons()
+    End Sub
+
+    Private Sub UpdatePhotoButtons()
+        _btnRemovePhoto.Enabled = _photo.HasPhoto
+        _btnChoosePhoto.Text = If(_photo.HasPhoto, "Replace…", "Choose…")
+    End Sub
+
+    ''' <summary>Shows the stored photo, or (new variation) starts with the main product's photo.</summary>
+    Private Async Sub LoadPhotoAsync()
+        Dim p = _data.Product
+        Try
+            If Not _data.IsNew AndAlso p.HasImage Then
+                Dim img = Await Task.Run(Function() ProductImages.LoadPhoto(p.ProductId))
+                If IsDisposed OrElse img Is Nothing Then Return
+                If _photo.Change.Action = PhotoAction.Keep Then _photo.ShowStored(img) Else img.Dispose()
+            ElseIf _data.IsNew AndAlso p.ParentProductId.HasValue Then
+                Dim parentId = p.ParentProductId.Value
+                Dim jpeg = Await Task.Run(Function() ProductImages.LoadBytes(parentId))
+                If IsDisposed OrElse jpeg Is Nothing OrElse _photo.HasPhoto Then Return
+                _photo.UseInitial(jpeg)
+            End If
+        Catch ex As Exception
+            Trace.TraceWarning("The product photo could not be loaded: " & ex.Message)
+            ErrorText = "The photo could not be loaded. You can still choose a new one."
+        End Try
+        UpdatePhotoButtons()
     End Sub
 
     Private Shared Function TitleFor(data As ProductEditData) As String
@@ -128,6 +197,7 @@ Public Class frmProductEdit
 
     Protected Overrides Sub OnShown(e As EventArgs)
         MyBase.OnShown(e)
+        LoadPhotoAsync()
         If _data.Product.ParentProductId.HasValue AndAlso _data.IsNew Then
             _txtSku.Focus()
             _txtSku.TextBox.SelectionStart = _txtSku.Text.Length
@@ -137,6 +207,10 @@ Public Class frmProductEdit
     End Sub
 
     Protected Overrides Function PrepareSave() As Action
+        If _photo.IsBusy Then
+            ErrorText = "The photo is still being prepared. Try again in a moment."
+            Return Nothing
+        End If
         Dim name = _txtName.Text.Trim()
         If name.Length = 0 Then Return Fail("Enter the product name.", _txtName)
         If _txtSku.Text.Trim().Length = 0 Then Return Fail("Enter the SKU.", _txtSku)
@@ -179,7 +253,8 @@ Public Class frmProductEdit
             .ReorderQty = reorderQty,
             .PreferredSupplierId = If(supplier Is Nothing OrElse supplier.Id = 0, CType(Nothing, Integer?), supplier.Id)
         }
-        Return Sub() SavedId = _service.SaveProduct(p, opening)
+        Dim photo = _photo.Change
+        Return Sub() SavedId = _service.SaveProduct(p, opening, photo)
     End Function
 
     Private Function Fail(message As String, focusTarget As Control) As Action

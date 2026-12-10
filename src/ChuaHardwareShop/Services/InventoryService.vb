@@ -33,6 +33,7 @@ Public Class InventoryService
     Private ReadOnly _adjustments As New StockAdjustmentRepository()
     Private ReadOnly _damaged As New DamagedStockRepository()
     Private ReadOnly _requests As New PurchaseRequestRepository()
+    Private ReadOnly _images As New ProductImageRepository()
 
 #Region "Permissions"
 
@@ -175,8 +176,12 @@ Public Class InventoryService
     ''' <see cref="StockService"/> as an OPENING movement in the same transaction. Editing never changes stock.
     ''' Returns the product id.
     ''' </summary>
-    Public Function SaveProduct(p As Product, openingStock As Decimal) As Integer
+    Public Function SaveProduct(p As Product, openingStock As Decimal, Optional photo As PhotoChange = Nothing) As Integer
         RequireEdit()
+        If photo Is Nothing Then photo = PhotoChange.Unchanged
+        If photo.Action = PhotoAction.Replace AndAlso (photo.Bytes Is Nothing OrElse photo.Bytes.Length = 0) Then
+            Throw New BusinessRuleException("The photo is empty. Choose it again.")
+        End If
         If p Is Nothing Then Throw New ArgumentNullException(NameOf(p))
         Normalize(p)
         Validate(p)
@@ -197,9 +202,11 @@ Public Class InventoryService
 
                 If isNew Then
                     Dim newId = _products.Insert(cn, tx, p)
+                    Dim photoNote = ApplyPhoto(cn, tx, newId, photo)
                     Audit("Add Product", "Product #" & newId & ": " & p.Name & " (" & p.Sku & "), " & p.Unit &
                           ", price " & UiHelpers.FormatPeso(p.SellingPrice) &
-                          If(p.ParentProductId.HasValue, ", variation """ & p.VariantLabel & """ of product #" & p.ParentProductId.Value, ""), tx)
+                          If(p.ParentProductId.HasValue, ", variation """ & p.VariantLabel & """ of product #" & p.ParentProductId.Value, "") &
+                          photoNote, tx)
                     If openingStock > 0D Then
                         StockService.Apply(cn, tx, newId, openingStock, StockMovementType.Opening, Nothing, Nothing, "Opening balance")
                         Audit("Opening Stock", "Product #" & newId & ": " & UiHelpers.FormatQty(openingStock) & " " & p.Unit, tx)
@@ -213,9 +220,23 @@ Public Class InventoryService
                     Throw New BusinessRuleException("""" & before.Name & """ has variations of its own, so it cannot become a variation.")
                 End If
                 _products.Update(cn, tx, p)
-                Audit("Edit Product", "Product #" & p.ProductId & ": " & p.Name & " (" & p.Sku & ")" & DescribeChanges(before, p), tx)
+                Dim changeNote = ApplyPhoto(cn, tx, p.ProductId, photo)
+                Audit("Edit Product", "Product #" & p.ProductId & ": " & p.Name & " (" & p.Sku & ")" & DescribeChanges(before, p) & changeNote, tx)
                 Return p.ProductId
             End Function)
+    End Function
+
+    ''' <summary>Stores or deletes the photo inside the save's transaction; returns the audit note (", photo updated").</summary>
+    Private Function ApplyPhoto(cn As MySqlConnection, tx As MySqlTransaction, productId As Integer, photo As PhotoChange) As String
+        Select Case photo.Action
+            Case PhotoAction.Replace
+                _images.Save(cn, tx, productId, photo.Bytes)
+                Return ", photo updated"
+            Case PhotoAction.Remove
+                Return If(_images.Delete(cn, tx, productId), ", photo removed", "")
+            Case Else
+                Return ""
+        End Select
     End Function
 
     ''' <summary>Products are deactivated, never deleted: their sales and ledger rows keep pointing at them.</summary>

@@ -3,13 +3,17 @@ Option Explicit On
 
 ''' <summary>
 ''' Products (Plan.md 8.3): search by name, SKU or barcode, filter by category and stock level, add / edit
-''' (with variations and opening stock), and deactivate instead of delete. Read-only for the Procurement Officer.
+''' (with variations, opening stock and a photo), and deactivate instead of delete. Read-only for the Procurement Officer.
+''' Shown as a gallery of photo cards (default) or as a table; the switch sits in the card header.
 ''' </summary>
 Public Class ucProducts
     Inherits ListPageBase
 
     Private Shared ReadOnly AllCategories As New LookupItem(0, "All categories")
     Private Shared ReadOnly StockFilters As String() = {"Any stock level", "In stock", "Low stock", "Out of stock"}
+
+    ''' <summary>Remembered for the session, so the page opens the way the user left it.</summary>
+    Private Shared _galleryMode As Boolean = True
 
     Private ReadOnly _service As New InventoryService()
     Private ReadOnly _search As ModernTextBox
@@ -20,6 +24,8 @@ Public Class ucProducts
     Private ReadOnly _btnVariation As Button
     Private ReadOnly _btnEdit As Button
     Private ReadOnly _btnAdd As Button
+    Private ReadOnly _gallery As New ProductGallery()
+    Private ReadOnly _viewSwitch As New ViewSwitch()
     Private _categoriesLoaded As Boolean
     Private _selectId As Integer
 
@@ -47,6 +53,16 @@ Public Class ucProducts
         UiHelpers.AddColumn(g, "StockQty", "Stock", 70, "qty", alignRight:=True)
         UiHelpers.AddColumn(g, "ReorderLevel", "Reorder at", 75, "qty", alignRight:=True)
         UiHelpers.AddColumn(g, "StatusText", "Status", 85)
+
+        ' Gallery view and the switch
+        Card.AlternateView = _gallery
+        Card.ShowAlternate = _galleryMode
+        _viewSwitch.GalleryMode = _galleryMode
+        Card.Header.Actions.Controls.Add(_viewSwitch)
+        AddHandler _viewSwitch.ModeChanged, AddressOf SwitchView
+        AddHandler _gallery.SelectionChanged, Sub(s, e) OnSelectionChanged()
+        AddHandler _gallery.ItemActivated, Sub(s, e) OnRowActivated()
+        AddHandler Card.IsLoadingChanged, Sub(s, e) _gallery.IsLoading = Card.IsLoading
     End Sub
 
     Protected Overrides Sub OnLoad(e As EventArgs)
@@ -58,6 +74,26 @@ Public Class ucProducts
         MyBase.OnLoad(e)
     End Sub
 
+    ''' <summary>The selected product in whichever view is showing.</summary>
+    Private Function CurrentProduct() As Product
+        Return If(_galleryMode, _gallery.SelectedItem, SelectedItem(Of Product)())
+    End Function
+
+    Private Sub SelectProduct(productId As Integer)
+        If productId = 0 Then Return
+        SelectWhere(Of Product)(Function(p) p.ProductId = productId)
+        _gallery.SelectWhere(Function(p) p.ProductId = productId)
+    End Sub
+
+    Private Sub SwitchView(sender As Object, e As EventArgs)
+        Dim current = CurrentProduct()
+        _galleryMode = _viewSwitch.GalleryMode
+        Card.ShowAlternate = _galleryMode
+        If current IsNot Nothing Then SelectProduct(current.ProductId)
+        If _galleryMode Then _gallery.Focus() Else Card.Grid.Focus()
+        OnSelectionChanged()
+    End Sub
+
     Protected Overrides Function BeginLoad() As Func(Of Action)
         Dim category = TryCast(_category.SelectedItem, LookupItem)
         Dim filter As New ProductFilter With {
@@ -66,7 +102,7 @@ Public Class ucProducts
             .Status = If(_stock.SelectedIndex <= 0, CType(Nothing, StockStatus?), CType(_stock.SelectedIndex - 1, StockStatus)),
             .IncludeInactive = _show.SelectedIndex = 1
         }
-        Dim current = SelectedItem(Of Product)()
+        Dim current = CurrentProduct()
         Dim keep = If(_selectId <> 0, _selectId, If(current Is Nothing, 0, current.ProductId))
         _selectId = 0
         Dim needCategories = Not _categoriesLoaded
@@ -77,11 +113,12 @@ Public Class ucProducts
                    Return Sub()
                               If categories IsNot Nothing Then LoadCategoryFilter(categories)
                               Card.SetList(list)
+                              _gallery.SetItems(list)
                               Dim low = list.Where(Function(p) p.IsActive AndAlso p.Status = StockStatus.Low).Count()
                               Dim out = list.Where(Function(p) p.IsActive AndAlso p.Status = StockStatus.Out).Count()
                               Card.Subtitle = list.Count & " product(s) · " & low & " low · " & out & " out of stock · stock value " &
                                               UiHelpers.FormatPeso(list.Where(Function(p) p.IsActive).Sum(Function(p) p.StockValue), 0)
-                              If keep <> 0 Then SelectWhere(Of Product)(Function(p) p.ProductId = keep)
+                              SelectProduct(keep)
                           End Sub
                End Function
     End Function
@@ -95,7 +132,7 @@ Public Class ucProducts
     End Sub
 
     Protected Overrides Sub OnSelectionChanged()
-        Dim p = SelectedItem(Of Product)()
+        Dim p = CurrentProduct()
         _btnEdit.Enabled = p IsNot Nothing
         _btnToggle.Enabled = p IsNot Nothing
         _btnToggle.Text = If(p IsNot Nothing AndAlso Not p.IsActive, "Activate", "Deactivate")
@@ -107,13 +144,13 @@ Public Class ucProducts
     End Sub
 
     Private Sub EditSelected()
-        Dim p = SelectedItem(Of Product)()
+        Dim p = CurrentProduct()
         If p IsNot Nothing Then OpenEditor(p.ProductId, Nothing)
     End Sub
 
     ''' <summary>A new variation of the selected product (or of its main product when a variation is selected).</summary>
     Private Sub AddVariation()
-        Dim p = SelectedItem(Of Product)()
+        Dim p = CurrentProduct()
         If p Is Nothing Then Return
         OpenEditor(Nothing, If(p.ParentProductId, p.ProductId))
     End Sub
@@ -140,7 +177,7 @@ Public Class ucProducts
     End Sub
 
     Private Async Sub ToggleActive()
-        Dim p = SelectedItem(Of Product)()
+        Dim p = CurrentProduct()
         If p Is Nothing Then Return
         Dim activate = Not p.IsActive
         If Not activate Then

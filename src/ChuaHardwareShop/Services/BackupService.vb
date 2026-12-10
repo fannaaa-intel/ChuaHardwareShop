@@ -106,7 +106,7 @@ Public Class BackupService
         CheckBinFolder(bin)
         Dim cs As New MySqlConnectionStringBuilder(Db.ConnectionString)
         Dim target = NewBackupPath(GetBackupFolder(), suffix)
-        Dim args = ConnectionArgs(cs) & " --single-transaction --routines --triggers --default-character-set=utf8mb4" &
+        Dim args = ConnectionArgs(cs) & " --single-transaction --routines --triggers --hex-blob --default-character-set=utf8mb4" &
                    " --result-file=" & Quote(target) & " " & Quote(cs.Database)
         Try
             Dim result = RunTool(Path.Combine(bin, "mysqldump.exe"), args, cs.Password, Nothing)
@@ -147,7 +147,7 @@ Public Class BackupService
         AuditLogger.Log(AppModule.Admin, "Backup Database", safety.Name & " (" & safety.SizeText & ", safety copy before a restore)")
 
         Dim cs As New MySqlConnectionStringBuilder(Db.ConnectionString)
-        Dim args = ConnectionArgs(cs) & " --default-character-set=utf8mb4 " & Quote(cs.Database)
+        Dim args = ConnectionArgs(cs) & " --default-character-set=utf8mb4 --max-allowed-packet=64M " & Quote(cs.Database)
         Dim result = RunTool(Path.Combine(bin, "mysql.exe"), args, cs.Password, backupPath)
         MySqlConnection.ClearAllPools()
         If result.Item1 <> 0 Then
