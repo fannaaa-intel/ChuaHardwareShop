@@ -274,11 +274,12 @@ Public Class SaleItem
     ''' <summary>Refund for <paramref name="returnQty"/> units at the price actually paid (after the line discount).</summary>
     Public Function RefundFor(returnQty As Decimal) As Decimal
         If Qty <= 0D OrElse returnQty <= 0D Then Return 0D
-        If returnQty + QtyReturned >= Qty Then
-            ' The last units take whatever is left, so rounding never refunds more or less than was paid.
-            Return LineTotal - Math.Round(LineTotal / Qty * QtyReturned, 2, MidpointRounding.AwayFromZero)
-        End If
-        Return Math.Round(LineTotal / Qty * returnQty, 2, MidpointRounding.AwayFromZero)
+        ' Cumulative: (refund of everything returned after this) − (refund of everything returned before). Rounding the
+        ' running total, not each return, makes the refunds of a line always add up to exactly what was paid
+        ' (₱10.00 for 3 units returned one by one: 3.33 + 3.34 + 3.33, not 3.33 × 3 = 9.99).
+        Dim after = If(returnQty + QtyReturned >= Qty, LineTotal, Math.Round(LineTotal / Qty * (QtyReturned + returnQty), 2, MidpointRounding.AwayFromZero))
+        Dim before = Math.Round(LineTotal / Qty * QtyReturned, 2, MidpointRounding.AwayFromZero)
+        Return after - before
     End Function
 End Class
 

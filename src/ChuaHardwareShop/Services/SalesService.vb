@@ -123,6 +123,7 @@ Public Class SalesService
                 Return "The cash tendered (" & UiHelpers.FormatPeso(payment.AmountPaid) & ") is less than the total (" & UiHelpers.FormatPeso(total) & ")."
             End If
             If payment.AmountPaid > 9999999999.99D Then Return "The cash tendered is too large."
+            If payment.AmountPaid <> Math.Round(payment.AmountPaid, 2) Then Return "The cash tendered can have at most 2 decimals (centavos)."
         Else
             Dim reference = NullIfBlank(payment.Reference)
             If reference Is Nothing Then Return "Enter the " & payment.Method.ToString() & " reference number."

@@ -53,10 +53,12 @@ Public Class SaleRepository
 
     ''' <summary>Active products whose name, SKU or barcode contains <paramref name="search"/>; names starting with it first.</summary>
     Public Function SearchProducts(search As String, limit As Integer) As List(Of Product)
+        Dim ps As New List(Of MySqlParameter) From {Db.P("@starts", LikePattern(search).Substring(1)), Db.P("@limit", limit)}
+        Dim searchSql = ProductSearchCondition(search, ps)
         Dim t = Db.ExecuteDataTable(ProductColumns &
-            "WHERE p.is_active = 1 AND (p.name LIKE @like OR p.sku LIKE @like OR p.barcode LIKE @like) " &
+            "WHERE p.is_active = 1 AND " & searchSql & " " &
             "ORDER BY p.name LIKE @starts DESC, p.sku LIKE @starts DESC, p.name LIMIT @limit;",
-            Db.P("@like", LikePattern(search)), Db.P("@starts", LikePattern(search).Substring(1)), Db.P("@limit", limit))
+            ps.ToArray())
         Return t.Rows.Cast(Of DataRow)().Select(Function(r) ProductRepository.Map(Of Product)(r)).ToList()
     End Function
 

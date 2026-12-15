@@ -51,18 +51,22 @@ Public Class BackupService
         Return Nothing
     End Function
 
-    ''' <summary>The .sql files in the backup folder, newest first.</summary>
+    ''' <summary>The .sql files in the backup folder and its per-day subfolders (yyyy-MM-dd), newest first.</summary>
     Public Function GetBackups() As List(Of BackupFile)
         RequireAdmin()
         Dim folder = GetBackupFolder()
-        Return New DirectoryInfo(folder).GetFiles("*.sql").
+        Return New DirectoryInfo(folder).GetFiles("*.sql", SearchOption.AllDirectories).
             OrderByDescending(Function(f) f.LastWriteTime).
             Select(Function(f) New BackupFile With {.FullPath = f.FullName, .Name = f.Name, .CreatedAt = f.LastWriteTime, .SizeBytes = f.Length}).
             ToList()
     End Function
 
-    ''' <summary>chua_hardware_shop_20261210_1432.sql, or …_2.sql, …_3.sql when that name is taken.</summary>
+    ''' <summary>
+    ''' 2026-12-10\chua_hardware_shop_20261210_1432.sql (one subfolder per day), or …_2.sql, …_3.sql when that name is taken.
+    ''' </summary>
     Private Shared Function NewBackupPath(folder As String, suffix As String) As String
+        folder = Path.Combine(folder, DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+        Directory.CreateDirectory(folder)
         Dim stem = FilePrefix & DateTime.Now.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture) & If(String.IsNullOrEmpty(suffix), "", "_" & suffix)
         Dim candidate = Path.Combine(folder, stem & ".sql")
         Dim n = 2

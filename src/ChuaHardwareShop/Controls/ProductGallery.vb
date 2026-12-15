@@ -43,6 +43,7 @@ Public Class ProductGallery
         SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.UserPaint Or
                  ControlStyles.ResizeRedraw Or ControlStyles.Selectable, True)
         AutoScroll = True
+        ModernScroll.Attach(Me)
         BackColor = Theme.Card
         TabStop = True
         AddHandler _shimmer.Tick,

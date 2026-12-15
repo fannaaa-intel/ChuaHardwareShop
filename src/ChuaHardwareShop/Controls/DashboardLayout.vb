@@ -87,6 +87,7 @@ Public NotInheritable Class DashboardLayout
         Root.Controls.Add(BottomRow, 0, 3)
 
         host.AutoScroll = True
+        ModernScroll.Attach(host)
         host.AutoScrollMinSize = New Size(1000, 640)
         host.Controls.Add(Root)
     End Sub

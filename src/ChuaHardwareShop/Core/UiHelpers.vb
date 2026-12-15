@@ -138,6 +138,7 @@ Public NotInheritable Class UiHelpers
             row.Height = 32
         Next
         KeepFillProportional(dgv)
+        ModernScroll.Attach(dgv)      ' thin overlay scroll bars instead of the Windows ones
     End Sub
 
     Private Shared ReadOnly FillHooked As New ConditionalWeakTable(Of DataGridView, Object)

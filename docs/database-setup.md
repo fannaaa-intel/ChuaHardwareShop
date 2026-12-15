@@ -48,7 +48,7 @@ No re-import is needed after an update. At every start the app brings the databa
 Admin → **Backup** uses XAMPP's own tools:
 
 - **Back up now** runs `mysqldump` (tables, data, routines and triggers) into `chua_hardware_shop_yyyyMMdd_HHmm.sql`.
-- Backups go to the `backup_folder` setting; when it is empty, to this project's `database/backups` folder (or `database\backups` next to the app when it runs elsewhere). **Open folder** shows the file. Copy recent backups to a USB drive or another PC.
+- Backups go to the `backup_folder` setting; when it is empty, to this project's `database/backups` folder (or `database\backups` next to the app when it runs elsewhere). Each day gets its own subfolder (`2026-12-15\`), so the newest date folder holds the latest backups; the Restore list shows all of them, newest first. **Open folder** shows the file. Copy recent backups to a USB drive or another PC.
 - The tools are found in the `mysql_bin_path` setting (default `C:\xampp\mysql\bin`). Change both in Admin → Settings → Backup; the page warns when `mysqldump.exe` / `mysql.exe` are missing.
 - **Restore…** replaces the whole database with the selected file after you type `RESTORE`. A safety copy (`…_before_restore.sql`) is made first, so a restore can be undone by restoring that file. Everyone should close the app first; you are signed out when it finishes, because the restored data may have different users and passwords.
 - To restore a backup from elsewhere, copy the `.sql` file into the backup folder and open the Backup page again.

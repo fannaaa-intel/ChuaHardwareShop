@@ -64,6 +64,7 @@ Public Class ucSettings
         _root.Controls.Add(_scroll, 0, 1)
         UiHelpers.EnableDoubleBuffer(_root)
         UiHelpers.EnableDoubleBuffer(_scroll)
+        ModernScroll.Attach(_scroll)
         Controls.Add(_root)
         ResumeLayout(False)
     End Sub

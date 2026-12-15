@@ -141,6 +141,7 @@ Public Class ReportWorkspace
         UiHelpers.EnableDoubleBuffer(_root)
         Controls.Add(_root)
         AutoScroll = True
+        ModernScroll.Attach(Me)
         AutoScrollMinSize = New Size(900, 560)
         ResumeLayout(False)
         UpdateButtons()

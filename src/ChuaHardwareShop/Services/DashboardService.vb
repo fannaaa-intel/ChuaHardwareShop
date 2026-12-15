@@ -372,7 +372,8 @@ Public Class DashboardService
             For h = first To last
                 Dim key = h.ToString(CultureInfo.InvariantCulture)
                 trend.Labels.Add(p.FromTime.Date.AddHours(h).ToString("h tt", CultureInfo.InvariantCulture))
-                trend.Values.Add(If(cur.ContainsKey(key), Math.Round(cur(key), 2), 0D))
+                ' Today's line stops at the current hour (hours still to come are not ₱0 sales); yesterday's runs all day.
+                If p.FromTime.Date.AddHours(h) <= p.ToTime Then trend.Values.Add(If(cur.ContainsKey(key), Math.Round(cur(key), 2), 0D))
                 trend.Previous.Add(If(prev.ContainsKey(key), Math.Round(prev(key), 2), 0D))
             Next
             Return trend

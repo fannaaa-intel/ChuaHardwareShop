@@ -148,6 +148,9 @@
     <Compile Include="Services\DashboardService.vb" />
     <Compile Include="Services\InventoryService.vb" />
     <Compile Include="Services\StockService.vb" />
+    <Compile Include="Controls\ModernScroll.vb">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Controls\ModernComboBox.vb">
       <SubType>Code</SubType>
     </Compile>

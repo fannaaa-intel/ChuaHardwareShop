@@ -29,6 +29,7 @@ Public Class PlaceholderPage
         _card.Controls.Add(_empty)
         Controls.Add(_card)
         AutoScroll = True
+        ModernScroll.Attach(Me)
     End Sub
 
     ''' <summary>Placeholder without a phase-specific action.</summary>

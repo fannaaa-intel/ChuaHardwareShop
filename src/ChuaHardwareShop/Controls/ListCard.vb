@@ -184,6 +184,7 @@ Public Class ListCard
             Dock = DockStyle.Fill
             BackColor = Theme.Card
             AutoScroll = True
+            ModernScroll.Attach(Me)
             AddHandler _timer.Tick, Sub(s, e) Invalidate()
         End Sub
 

@@ -35,7 +35,6 @@ Public Class TableCard
         Controls.Add(body)
         Controls.Add(_header)
         UiHelpers.StyleGrid(_grid)
-        _grid.ScrollBars = ScrollBars.Vertical
         AddHandler _grid.DataBindingComplete, Sub(s, e) _grid.ClearSelection()
         EmptyMessage = "No records yet."
     End Sub

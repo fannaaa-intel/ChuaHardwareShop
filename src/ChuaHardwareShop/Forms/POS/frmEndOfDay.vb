@@ -48,7 +48,6 @@ Public Class frmEndOfDay
 
         UiHelpers.StyleGrid(_grid, AppModule.POS)
         _grid.AutoGenerateColumns = False
-        _grid.ScrollBars = ScrollBars.Both
         _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         _grid.DefaultCellStyle.Font = Theme.FontLabel
         _grid.DefaultCellStyle.Padding = New Padding(4, 0, 4, 0)

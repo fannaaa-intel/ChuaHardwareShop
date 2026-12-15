@@ -19,7 +19,8 @@ Imports System.Text.RegularExpressions
 Public Class ucNewSale
     Inherits PageBase
 
-    Private Shared ReadOnly MultiplierPattern As New Regex("^\s*(\d+(?:\.\d+)?)\s*[*xX]\s*(.+)$", RegexOptions.CultureInvariant)
+    ' Only "*" is a multiplier: "x" would turn a size search like "2 x 4" (Coco Lumber 2 x 4 in) into qty 2 of "4".
+    Private Shared ReadOnly MultiplierPattern As New Regex("^\s*(\d+(?:\.\d+)?)\s*\*\s*(.+)$", RegexOptions.CultureInvariant)
 
     ' The cart kept while the cashier visits other pages (same user only).
     Private Shared _parkedUserId As Integer
@@ -209,6 +210,7 @@ Public Class ucNewSale
         Controls.Add(_dropDown)
         _dropDown.BringToFront()
         AutoScroll = True
+        ModernScroll.Attach(Me)
         AutoScrollMinSize = New Size(1000, 600)
     End Sub
 
@@ -231,7 +233,6 @@ Public Class ucNewSale
         _grid.Font = Theme.FontInput
         _grid.DefaultCellStyle.Font = Theme.FontInput
         _grid.RowTemplate.Height = 40
-        _grid.ScrollBars = ScrollBars.Vertical
         _grid.StandardTab = True
 
         Dim num = UiHelpers.AddColumn(_grid, "", "#", 36, name:="No")

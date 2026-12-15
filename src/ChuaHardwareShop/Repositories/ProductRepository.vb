@@ -43,15 +43,17 @@ Public Class ProductRepository
     ''' <summary>Products for the list, variations right under their parent.</summary>
     Public Function GetList(filter As ProductFilter) As List(Of Product)
         If filter Is Nothing Then filter = New ProductFilter()
+        Dim ps As New List(Of MySqlParameter) From {
+            Db.P("@all", If(filter.IncludeInactive, 1, 0)),
+            Db.P("@cat", filter.CategoryId),
+            Db.P("@status", If(filter.Status.HasValue, CType(CInt(filter.Status.Value), Integer?), Nothing))}
+        Dim searchSql = ProductSearchCondition(filter.Search, ps, "pp.name")
         Dim t = Db.ExecuteDataTable(SelectColumns &
             "WHERE (@all = 1 OR p.is_active = 1) " &
-            "  AND (@search IS NULL OR p.name LIKE @like OR p.sku LIKE @like OR p.barcode = @search OR pp.name LIKE @like) " &
+            "  AND " & searchSql &
             "  AND (@cat IS NULL OR p.category_id = @cat) AND " & StatusCondition &
             "ORDER BY COALESCE(pp.name, p.name), p.parent_product_id IS NOT NULL, p.variant_label, p.name;",
-            Db.P("@all", If(filter.IncludeInactive, 1, 0)),
-            Db.P("@search", NullIfBlank(filter.Search)), Db.P("@like", LikePattern(filter.Search)),
-            Db.P("@cat", filter.CategoryId),
-            Db.P("@status", If(filter.Status.HasValue, CType(CInt(filter.Status.Value), Integer?), Nothing)))
+            ps.ToArray())
         Return t.Rows.Cast(Of DataRow)().Select(Function(r) Map(Of Product)(r)).ToList()
     End Function
 
@@ -91,6 +93,9 @@ Public Class ProductRepository
     ''' asks for them and what is on order on open POs.
     ''' </summary>
     Public Function GetLowStock(search As String, categoryId As Integer?, status As StockStatus?, Optional limit As Integer = 1000) As List(Of LowStockItem)
+        Dim ps As New List(Of MySqlParameter) From {
+            Db.P("@cat", categoryId), Db.P("@status", If(status.HasValue, CType(CInt(status.Value), Integer?), Nothing)), Db.P("@limit", limit)}
+        Dim searchSql = ProductSearchCondition(search, ps)
         Dim t = Db.ExecuteDataTable(
             SelectColumns.Replace("FROM products p ",
                 ", (SELECT pr.pr_no FROM purchase_request_items pri JOIN purchase_requests pr ON pr.pr_id = pri.pr_id " &
@@ -101,12 +106,11 @@ Public Class ProductRepository
                 "   WHERE poi.product_id = p.product_id AND po.status IN ('Draft','ForApproval','Approved','PartiallyReceived')) AS on_order_qty " &
                 "FROM products p ") &
             "WHERE p.is_active = 1 AND (p.stock_qty <= 0 OR p.stock_qty <= p.reorder_level) " &
-            "  AND (@search IS NULL OR p.name LIKE @like OR p.sku LIKE @like OR p.barcode = @search) " &
+            "  AND " & searchSql &
             "  AND (@cat IS NULL OR p.category_id = @cat) AND " & StatusCondition &
             "ORDER BY (p.stock_qty > 0), CASE WHEN p.reorder_level > 0 THEN p.stock_qty / p.reorder_level ELSE 0 END, p.name " &
             "LIMIT @limit;",
-            Db.P("@search", NullIfBlank(search)), Db.P("@like", LikePattern(search)), Db.P("@cat", categoryId),
-            Db.P("@status", If(status.HasValue, CType(CInt(status.Value), Integer?), Nothing)), Db.P("@limit", limit))
+            ps.ToArray())
         Return t.Rows.Cast(Of DataRow)().Select(
             Function(r)
                 Dim item = Map(Of LowStockItem)(r)

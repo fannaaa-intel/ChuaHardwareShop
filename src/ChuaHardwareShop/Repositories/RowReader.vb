@@ -58,6 +58,28 @@ Friend Module RowReader
         Return "%" & s & "%"
     End Function
 
+    ''' <summary>
+    ''' Word-by-word product search: every typed word must appear in the name (spaces in the name ignored, so "2x4" finds
+    ''' "2 x 4 in"), the SKU, the barcode or <paramref name="extraNameColumn"/>, in any order: "lumber 2x4" finds
+    ''' "Coco Lumber 2 x 4 in x 10 ft". An exact barcode always matches. Adds its parameters to <paramref name="parameters"/>;
+    ''' returns "1=1" for an empty search.
+    ''' </summary>
+    Friend Function ProductSearchCondition(search As String, parameters As List(Of MySqlConnector.MySqlParameter),
+                                           Optional extraNameColumn As String = Nothing) As String
+        Dim text = If(search, "").Trim()
+        If text.Length = 0 Then Return "1=1"
+        Dim words = text.Split({" "c, ControlChars.Tab}, StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList()
+        Dim parts As New List(Of String)
+        For i = 0 To words.Count - 1
+            Dim name = "@psw" & i.ToString(CultureInfo.InvariantCulture)
+            parameters.Add(Db.P(name, LikePattern(words(i))))
+            parts.Add("(p.name LIKE " & name & " OR REPLACE(p.name, ' ', '') LIKE " & name & " OR p.sku LIKE " & name &
+                      " OR p.barcode LIKE " & name & If(extraNameColumn Is Nothing, "", " OR " & extraNameColumn & " LIKE " & name) & ")")
+        Next
+        parameters.Add(Db.P("@psexact", text))
+        Return "(p.barcode = @psexact OR (" & String.Join(" AND ", parts) & "))"
+    End Function
+
     ''' <summary>Trimmed text, or Nothing when empty (sent to MySQL as NULL).</summary>
     Friend Function NullIfBlank(value As String) As String
         If String.IsNullOrWhiteSpace(value) Then Return Nothing

@@ -205,6 +205,7 @@ Public Class ucReturns
         root.Controls.Add(_recent, 1, 0)
         Controls.Add(root)
         AutoScroll = True
+        ModernScroll.Attach(Me)
         AutoScrollMinSize = New Size(1000, 560)
     End Sub
 

@@ -50,6 +50,7 @@ Public Class ListPageBase
         UiHelpers.EnableDoubleBuffer(_toolbar)
         Controls.Add(_root)
         AutoScroll = True
+        ModernScroll.Attach(Me)
         AutoScrollMinSize = New Size(960, 480)
 
         Card.Grid.AutoGenerateColumns = False

@@ -37,6 +37,7 @@ Public Class ucReportCenter
         SuspendLayout()
         _heading.Text = If(m.HasValue, ModuleDisplayName(m.Value) & " reports", "All reports")
         _catalog.Controls.Add(_heading)
+        ModernScroll.Attach(_catalog)
         _catalog.Controls.Add(_intro)
 
         Dim reports = ReportService.Available(m)
