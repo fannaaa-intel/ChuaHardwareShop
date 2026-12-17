@@ -68,9 +68,9 @@ Public Class ucBackup
         card.Controls.Add(t)
 
         InfoRow.Controls.Add(card)
-        InfoRow.MinimumSize = New Size(0, 104)
-        InfoRow.Height = 104
-        InfoRow.Margin = New Padding(0, 0, 0, 6)
+        ' 104 px card plus a 6 px gap above the backups list (the info row is docked, so padding instead of margin).
+        InfoRow.Height = 110
+        InfoRow.Padding = New Padding(0, 0, 0, 6)
         InfoRow.Visible = True
     End Sub
 

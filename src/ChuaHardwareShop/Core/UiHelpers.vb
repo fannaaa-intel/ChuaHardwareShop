@@ -137,7 +137,9 @@ Public NotInheritable Class UiHelpers
         For Each row As DataGridViewRow In dgv.Rows
             row.Height = 32
         Next
+        dgv.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False
         KeepFillProportional(dgv)
+        KeepHeadersVisible(dgv)
         ModernScroll.Attach(dgv)      ' thin overlay scroll bars instead of the Windows ones
     End Sub
 
@@ -148,6 +150,158 @@ Public NotInheritable Class UiHelpers
     ''' only adjusts them step by step). Re-entering Fill mode when the grid is shown or resized recomputes
     ''' every width from its FillWeight.
     ''' </summary>
+    Private Shared ReadOnly HeaderHooked As New ConditionalWeakTable(Of DataGridView, Object)
+
+    ''' <summary>
+    ''' A Fill column never gets narrower than its header text ("Change", "Stock now" ...): when the grid is too
+    ''' narrow for every header, it scrolls sideways instead of cutting headers and values off.
+    ''' </summary>
+    Private Shared Sub KeepHeadersVisible(dgv As DataGridView)
+        FitHeaders(dgv)
+        Dim marker As Object = Nothing
+        If HeaderHooked.TryGetValue(dgv, marker) Then Return
+        HeaderHooked.Add(dgv, New Object())
+        AddHandler dgv.ColumnAdded, Sub(s, e) FitHeader(dgv, e.Column)
+        AddHandler dgv.ColumnHeaderCellChanged, Sub(s, e) FitHeader(dgv, e.Column)
+        AddHandler dgv.DataBindingComplete, Sub(s, e) FitContent(dgv)
+    End Sub
+
+    ''' <summary>A column's width needs: without data (header, date format, badge) and for its values.</summary>
+    Private NotInheritable Class ColumnNeed
+        ''' <summary>Header text width.</summary>
+        Public Header As Integer
+        ''' <summary>Date format or widest badge (set by the page).</summary>
+        Public Fixed As Integer
+        Public Content As Integer
+        Public ReadOnly Property Base As Integer
+            Get
+                Return Math.Max(Header, Fixed)
+            End Get
+        End Property
+    End Class
+
+    Private Shared ReadOnly Needs As New ConditionalWeakTable(Of DataGridViewColumn, ColumnNeed)
+
+    Private Const MaxContentMinimum As Integer = 200
+
+    Private Shared Function NeedOf(col As DataGridViewColumn) As ColumnNeed
+        Dim n As ColumnNeed = Nothing
+        If Not Needs.TryGetValue(col, n) Then
+            n = New ColumnNeed With {.Fixed = col.MinimumWidth}
+            Needs.Add(col, n)
+        End If
+        Return n
+    End Function
+
+    ''' <summary>
+    ''' Measures each text column's values (up to <see cref="MaxContentMinimum"/> px; longer text ends in "…"),
+    ''' so a short product name is not cut off while an empty column takes the space.
+    ''' </summary>
+    Private Shared Sub FitContent(dgv As DataGridView)
+        Dim font = If(dgv.DefaultCellStyle.Font, Theme.FontBody)
+        Dim sampleRows = Math.Min(dgv.Rows.Count, 200)
+        For Each col As DataGridViewColumn In dgv.Columns
+            If Not TypeOf col Is DataGridViewTextBoxColumn Then Continue For
+            Dim n = NeedOf(col)
+            Dim pad = If(col.DefaultCellStyle.Padding <> Padding.Empty, col.DefaultCellStyle.Padding, dgv.DefaultCellStyle.Padding)
+            Dim compact As StrongBox(Of Integer) = Nothing
+            If Compacted.TryGetValue(dgv, compact) Then pad = New Padding(compact.Value, 0, compact.Value, 0)
+            Dim widest = 0
+            For i = 0 To sampleRows - 1
+                Dim text = Convert.ToString(dgv.Rows(i).Cells(col.Index).FormattedValue, CultureInfo.CurrentCulture)
+                If Not String.IsNullOrEmpty(text) Then widest = Math.Max(widest, TextRenderer.MeasureText(text, font, Size.Empty, TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine).Width)
+            Next
+            n.Content = If(widest = 0, 0, Math.Min(MaxContentMinimum, widest + pad.Horizontal + 8))
+        Next
+        ApplyMinimums(dgv)
+    End Sub
+
+    ''' <summary>
+    ''' Sets each column's minimum: never below what its header needs, and numbers / money in full. When the grid is
+    ''' too narrow for every value, the longest text columns give way first (their room is capped at one common
+    ''' level), so short codes such as PO numbers stay whole and columns never run off the right edge.
+    ''' </summary>
+    Private Shared Sub ApplyMinimums(dgv As DataGridView)
+        Dim cols = dgv.Columns.Cast(Of DataGridViewColumn)().Where(Function(c) c.Visible AndAlso TypeOf c Is DataGridViewTextBoxColumn).ToList()
+        If cols.Count = 0 OrElse dgv.ClientSize.Width < 60 Then Return
+        Dim otherWidth = dgv.Columns.Cast(Of DataGridViewColumn)().Where(Function(c) c.Visible AndAlso Not TypeOf c Is DataGridViewTextBoxColumn).Sum(Function(c) c.Width)
+        Dim available = dgv.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - otherWidth
+        Dim fixedOf = Function(c As DataGridViewColumn)
+                          Dim n = NeedOf(c)
+                          Return If(IsNumberColumn(c), Math.Max(n.Base, n.Content), n.Base)
+                      End Function
+        Dim extraOf = Function(c As DataGridViewColumn) Math.Max(0, NeedOf(c).Content - fixedOf(c))
+        Dim room = available - cols.Sum(Function(c) fixedOf(c))
+        ' Too many columns even at their smallest: tighter cell padding first (once per grid).
+        If room < 0 AndAlso Not Compacted.TryGetValue(dgv, Nothing) Then
+            CompactGrid(dgv)
+            FitContent(dgv)
+            Return
+        End If
+        ' Still too narrow: numbers give way too, past their header (they end in "…").
+        If room < 0 Then
+            fixedOf = Function(c As DataGridViewColumn) NeedOf(c).Base
+            room = available - cols.Sum(Function(c) fixedOf(c))
+        End If
+        ' Highest common cap whose total still fits (binary search on the cap).
+        Dim lo = 0, hi = MaxContentMinimum
+        While lo < hi
+            Dim mid = (lo + hi + 1) \ 2
+            If cols.Sum(Function(c) Math.Min(extraOf(c), mid)) <= room Then lo = mid Else hi = mid - 1
+        End While
+        For Each c In cols
+            Dim target = Math.Max(2, fixedOf(c) + Math.Min(extraOf(c), lo))
+            SetMinimumWidth(dgv, c, target)
+        Next
+    End Sub
+
+    ''' <summary>Right-aligned columns hold numbers and money: they are shown in full.</summary>
+    Private Shared Function IsNumberColumn(c As DataGridViewColumn) As Boolean
+        Dim a = c.DefaultCellStyle.Alignment
+        Return a = DataGridViewContentAlignment.MiddleRight OrElse a = DataGridViewContentAlignment.TopRight OrElse a = DataGridViewContentAlignment.BottomRight
+    End Function
+
+    ''' <summary>
+    ''' Changes a column's minimum width. The grid refuses that while it is resizing its fill columns (the change
+    ''' would come back into the same layout pass), so then it is done right after, on the UI thread.
+    ''' </summary>
+    Private Shared Sub SetMinimumWidth(dgv As DataGridView, col As DataGridViewColumn, value As Integer)
+        value = Math.Max(2, value)
+        If col.MinimumWidth = value Then Return
+        Try
+            col.MinimumWidth = value
+        Catch ex As InvalidOperationException
+            If dgv.IsHandleCreated AndAlso Not dgv.IsDisposed Then
+                dgv.BeginInvoke(New Action(Sub()
+                                               If Not col.DataGridView Is Nothing AndAlso col.MinimumWidth <> value Then
+                                                   Try
+                                                       col.MinimumWidth = value
+                                                   Catch ignored As InvalidOperationException
+                                                   End Try
+                                               End If
+                                           End Sub))
+            End If
+        End Try
+    End Sub
+
+    Private Shared Sub FitHeaders(dgv As DataGridView)
+        For Each col As DataGridViewColumn In dgv.Columns
+            FitHeader(dgv, col)
+        Next
+    End Sub
+
+    Private Shared Sub FitHeader(dgv As DataGridView, col As DataGridViewColumn)
+        If col Is Nothing OrElse String.IsNullOrEmpty(col.HeaderText) Then Return
+        Dim pad = If(col.HeaderCell.HasStyle AndAlso col.HeaderCell.Style.Padding <> Padding.Empty,
+                     col.HeaderCell.Style.Padding, dgv.ColumnHeadersDefaultCellStyle.Padding)
+        Dim font = If(dgv.ColumnHeadersDefaultCellStyle.Font, Theme.FontLabelSemibold)
+        Dim need = TextRenderer.MeasureText(col.HeaderText, font, Size.Empty, TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine).Width + pad.Horizontal + 8
+        need = Math.Max(need, 36)
+        Dim n = NeedOf(col)
+        n.Header = need
+        SetMinimumWidth(dgv, col, Math.Max(n.Base, If(n.Content > 0, col.MinimumWidth, 0)))
+    End Sub
+
     Private Shared Sub KeepFillProportional(dgv As DataGridView)
         Dim marker As Object = Nothing
         If FillHooked.TryGetValue(dgv, marker) Then Return
@@ -156,12 +310,15 @@ Public NotInheritable Class UiHelpers
             Sub(s, e)
                 If Not dgv.Visible OrElse dgv.AutoSizeColumnsMode <> DataGridViewAutoSizeColumnsMode.Fill OrElse dgv.ClientSize.Width < 60 Then Return
                 If dgv.IsCurrentCellInEditMode Then Return
+                ApplyMinimums(dgv)
                 dgv.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
                 dgv.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
             End Sub
         AddHandler dgv.VisibleChanged, refill
         AddHandler dgv.SizeChanged, refill
     End Sub
+
+    Private Shared ReadOnly Compacted As New ConditionalWeakTable(Of DataGridView, StrongBox(Of Integer))
 
     ''' <summary>
     ''' Tighter cells for wide grids (many columns at 1366 px): <paramref name="pad"/> px left and right in the cells
@@ -170,11 +327,19 @@ Public NotInheritable Class UiHelpers
     ''' </summary>
     Public Shared Sub CompactGrid(dgv As DataGridView, Optional pad As Integer = 5)
         If dgv Is Nothing Then Throw New ArgumentNullException(NameOf(dgv))
+        Dim existing As StrongBox(Of Integer) = Nothing
+        If Compacted.TryGetValue(dgv, existing) Then Return
+        Compacted.Add(dgv, New StrongBox(Of Integer)(pad))
         Dim padding As New Padding(pad, 0, pad, 0)
         For Each col As DataGridViewColumn In dgv.Columns
             col.HeaderCell.Style.Padding = padding
+            FitHeader(dgv, col)
         Next
-        AddHandler dgv.ColumnAdded, Sub(s, e) e.Column.HeaderCell.Style.Padding = padding
+        AddHandler dgv.ColumnAdded,
+            Sub(s, e)
+                e.Column.HeaderCell.Style.Padding = padding
+                FitHeader(dgv, e.Column)
+            End Sub
         AddHandler dgv.CellFormatting, Sub(s, e) e.CellStyle.Padding = padding
     End Sub
 
@@ -186,6 +351,22 @@ Public NotInheritable Class UiHelpers
     Public Shared Sub UseBadgeColumn(dgv As DataGridView, columnName As String, Optional kindFor As Func(Of String, BadgeKind) = Nothing)
         If dgv Is Nothing Then Throw New ArgumentNullException(NameOf(dgv))
         Dim resolve = If(kindFor, New Func(Of String, BadgeKind)(AddressOf StatusBadge.KindFromStatus))
+        ' Widen the badge column to its widest pill once the rows are in, so no pill is cut off ("Pe…").
+        AddHandler dgv.DataBindingComplete,
+            Sub(s, e)
+                Dim col = dgv.Columns.Cast(Of DataGridViewColumn)().FirstOrDefault(Function(c) String.Equals(c.Name, columnName, StringComparison.OrdinalIgnoreCase))
+                If col Is Nothing Then Return
+                Dim widest = 0
+                For Each row As DataGridViewRow In dgv.Rows
+                    Dim text = Convert.ToString(row.Cells(col.Index).FormattedValue, CultureInfo.CurrentCulture)
+                    If Not String.IsNullOrEmpty(text) Then widest = Math.Max(widest, StatusBadge.MeasureBadge(text, Theme.FontCaptionSemibold).Width)
+                Next
+                If widest > 0 Then
+                    Dim n = NeedOf(col)
+                    n.Fixed = Math.Max(n.Fixed, widest + 24)
+                    SetMinimumWidth(dgv, col, Math.Max(col.MinimumWidth, widest + 24))
+                End If
+            End Sub
         AddHandler dgv.CellPainting,
             Sub(sender As Object, e As DataGridViewCellPaintingEventArgs)
                 If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
@@ -489,6 +670,12 @@ Public NotInheritable Class UiHelpers
             Case Else : col.DefaultCellStyle.Format = format
         End Select
         col.DefaultCellStyle.FormatProvider = CultureInfo.InvariantCulture
+        ' Dates are never cut off ("Dec 16, 202…"): the column is at least as wide as the longest date.
+        Dim fmt = col.DefaultCellStyle.Format
+        If Not String.IsNullOrEmpty(fmt) AndAlso (fmt.Contains("MMM") OrElse fmt.Contains("yyyy") OrElse fmt.Contains("h:mm")) Then
+            Dim sample = New DateTime(2026, 12, 30, 12, 59, 59).ToString(fmt, CultureInfo.InvariantCulture)
+            col.MinimumWidth = Math.Max(col.MinimumWidth, TextRenderer.MeasureText(sample, Theme.FontBody).Width + 24)
+        End If
         If alignRight Then
             col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
             col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight

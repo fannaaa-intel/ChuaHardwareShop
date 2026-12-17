@@ -12,13 +12,19 @@ Option Explicit On
 Public Class ListPageBase
     Inherits PageBase
 
-    Private ReadOnly _root As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 3, .BackColor = Color.Transparent}
-    Private ReadOnly _toolbar As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .BackColor = Color.Transparent, .Margin = New Padding(4, 0, 4, 6)}
+    ''' <summary>Toolbar, info row and card, docked top to bottom (a table layout would size the toolbar from its wrapped preferred height).</summary>
+    Private ReadOnly _root As New Panel With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent}
+    Private ReadOnly _toolbarGap As New Panel With {.Dock = DockStyle.Top, .Height = 6, .BackColor = Color.Transparent}
+    Private ReadOnly _toolbar As New TableLayoutPanel With {.Dock = DockStyle.Top, .Height = 52,
+                                                            .ColumnCount = 2, .RowCount = 1, .BackColor = Color.Transparent, .Margin = New Padding(4, 0, 4, 6)}
+    Private Const ToolbarLineHeight As Integer = 52
     Private ReadOnly _searchTimer As New Timer With {.Interval = 300}
     Private _loadVersion As Integer
 
+    ''' <summary>Search and filters; they wrap onto a second line when the window is too narrow for them and the buttons.</summary>
     Protected ReadOnly Property Filters As New FlowLayoutPanel With {
-        .Dock = DockStyle.Fill, .WrapContents = False, .BackColor = Color.Transparent, .Margin = Padding.Empty, .Padding = Padding.Empty
+        .Dock = DockStyle.Fill, .WrapContents = True,
+        .BackColor = Color.Transparent, .Margin = Padding.Empty, .Padding = Padding.Empty
     }
     Protected ReadOnly Property Actions As New FlowLayoutPanel With {
         .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .WrapContents = False, .Anchor = AnchorStyles.Right Or AnchorStyles.Top,
@@ -29,23 +35,33 @@ Public Class ListPageBase
     Protected ReadOnly Property Card As New TableCard With {.Dock = DockStyle.Fill}
 
     ''' <summary>Optional row between the toolbar and the card (summary strip); hidden until something is added.</summary>
-    Protected ReadOnly Property InfoRow As New Panel With {.Dock = DockStyle.Fill, .BackColor = Color.Transparent, .Visible = False, .Margin = Padding.Empty}
+    Protected ReadOnly Property InfoRow As New Panel With {.Dock = DockStyle.Top, .BackColor = Color.Transparent, .Visible = False, .Margin = Padding.Empty}
 
     Public Sub New()
         SuspendLayout()
-        _root.Padding = New Padding(20, 18, 20, 14)
-        _root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-        _root.RowStyles.Add(New RowStyle(SizeType.Absolute, 58))
-        _root.RowStyles.Add(New RowStyle(SizeType.AutoSize))
-        _root.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
+        _root.Padding = New Padding(23, 18, 23, 17)
         _toolbar.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
         _toolbar.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         _toolbar.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
+        ' Measured after the filters moved (the Layout event comes before they do).
+        AddHandler Filters.ControlAdded,
+            Sub(s, e)
+                AddHandler e.Control.LocationChanged, Sub(s2, e2) FitToolbar()
+                AddHandler e.Control.VisibleChanged, Sub(s2, e2) FitToolbar()
+            End Sub
+        AddHandler Filters.SizeChanged, Sub(s, e) FitToolbar()
+        ' And once more when the layout pass is over.
+        AddHandler Filters.Layout,
+            Sub(s, e)
+                If Filters.IsHandleCreated AndAlso Not IsDisposed Then Filters.BeginInvoke(New Action(AddressOf FitToolbar))
+            End Sub
         _toolbar.Controls.Add(Filters, 0, 0)
         _toolbar.Controls.Add(Actions, 1, 0)
-        _root.Controls.Add(_toolbar, 0, 0)
-        _root.Controls.Add(InfoRow, 0, 1)
-        _root.Controls.Add(Card, 0, 2)
+        ' Docking: the first control added docks last, so the card (Fill) goes in first.
+        _root.Controls.Add(Card)
+        _root.Controls.Add(InfoRow)
+        _root.Controls.Add(_toolbarGap)
+        _root.Controls.Add(_toolbar)
         UiHelpers.EnableDoubleBuffer(_root)
         UiHelpers.EnableDoubleBuffer(_toolbar)
         Controls.Add(_root)
@@ -76,6 +92,11 @@ Public Class ListPageBase
         ResumeLayout(False)
     End Sub
 
+    Protected Overrides Sub OnVisibleChanged(e As EventArgs)
+        MyBase.OnVisibleChanged(e)
+        If Visible AndAlso IsHandleCreated Then BeginInvoke(New Action(AddressOf FitToolbar))
+    End Sub
+
     Protected Overrides Sub OnLoad(e As EventArgs)
         MyBase.OnLoad(e)
         If Not DesignMode Then
@@ -86,9 +107,25 @@ Public Class ListPageBase
 
 #Region "Toolbar builders"
 
+    ''' <summary>
+    ''' The toolbar is as tall as the filters need: one line when they fit beside the buttons, more when they
+    ''' wrap (instead of filters sliding under the buttons). Measured from where the filters were laid out.
+    ''' </summary>
+    Private Sub FitToolbar()
+        ' Only once the toolbar is on screen: before that, hidden filters still report stale positions.
+        If Not Filters.Visible OrElse IsDisposed Then Return
+        Dim bottom = 0
+        For Each c As Control In Filters.Controls
+            If Not c.Visible Then Continue For
+            bottom = Math.Max(bottom, c.Bottom + c.Margin.Bottom)
+        Next
+        Dim height = Math.Max(ToolbarLineHeight, bottom + 6)
+        If _toolbar.Height <> height Then _toolbar.Height = height
+    End Sub
+
     ''' <summary>A search box in the toolbar; typing reloads after a short pause.</summary>
     Protected Function AddSearch(placeholder As String, Optional width As Integer = 300) As ModernTextBox
-        Dim box As New ModernTextBox With {.Icon = Icons.Search, .PlaceholderText = placeholder, .Width = width, .Margin = New Padding(0, 0, 8, 0), .MaxLength = 100}
+        Dim box As New ModernTextBox With {.Icon = Icons.Search, .PlaceholderText = placeholder, .Width = width, .Margin = New Padding(0, 0, 8, 6), .MaxLength = 100}
         AddHandler box.TextChanged,
             Sub(s, e)
                 _searchTimer.Stop()
@@ -108,7 +145,7 @@ Public Class ListPageBase
 
     ''' <summary>A drop-down filter in the toolbar; changing it reloads.</summary>
     Protected Function AddFilter(width As Integer, ParamArray items As Object()) As ModernComboBox
-        Dim combo As New ModernComboBox With {.Width = width}
+        Dim combo As New ModernComboBox With {.Width = width, .Margin = New Padding(0, 0, 8, 6)}
         combo.SetItems(items)
         AddHandler combo.SelectedIndexChanged,
             Sub(s, e)

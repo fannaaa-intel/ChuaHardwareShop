@@ -41,6 +41,7 @@ Public Class ucLowStock
             .SortMode = DataGridViewColumnSortMode.NotSortable
         }
         g.Columns.Add(_checkColumn)
+        UiHelpers.CompactGrid(g)   ' 12 columns: tighter cells so all fit at 1366 px
         UiHelpers.AddColumn(g, "Sku", "SKU", 90)
         UiHelpers.AddColumn(g, "ListName", "Product", 230)
         UiHelpers.AddColumn(g, "CategoryName", "Category", 120)

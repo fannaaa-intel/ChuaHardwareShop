@@ -13,6 +13,7 @@ Public Class ReportCard
 
     Private Const ChipSize As Integer = 40
     Private Shared ReadOnly TitleFont As New Font(Theme.SemiboldFamilyName, 10.5F)
+    Private ReadOnly _tip As New ToolTip With {.InitialDelay = 500, .AutoPopDelay = 15000}
 
     Public Sub New(report As ReportDefinition)
         If report Is Nothing Then Throw New ArgumentNullException(NameOf(report))
@@ -24,6 +25,13 @@ Public Class ReportCard
         AccessibleDescription = report.Description
         AccessibleRole = AccessibleRole.PushButton
         TabStop = True
+        ' The card shows at most two lines of the description; the tooltip has all of it.
+        _tip.SetToolTip(Me, report.Title & Environment.NewLine & report.Description)
+    End Sub
+
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then _tip.Dispose()
+        MyBase.Dispose(disposing)
     End Sub
 
     Public ReadOnly Property Report As ReportDefinition
@@ -58,9 +66,8 @@ Public Class ReportCard
         MyBase.OnPaint(e)
         Dim g = e.Graphics
         Dim p = CardPalette
-        Dim r = DisplayRectangle
-        Dim content As New Rectangle(r.X + Padding.Left, r.Y + Padding.Top,
-                                     Math.Max(0, r.Width - Padding.Horizontal), Math.Max(0, r.Height - Padding.Vertical))
+        ' DisplayRectangle already leaves out the shadow and the padding.
+        Dim content = DisplayRectangle
 
         ' Icon chip: module 30 % tint with the accent icon.
         Dim chip As New Rectangle(content.X, content.Y, ChipSize, ChipSize)
@@ -73,11 +80,14 @@ Public Class ReportCard
         g.SmoothingMode = SmoothingMode.None
         Icons.Draw(g, Report.Icon, chip, p.Accent, 15.0F)
 
-        ' Module tag at the top right, then "Open ›" on hover.
-        Dim tag = If(IsHovered, "Open ›", ModuleDisplayName(Report.Module).ToUpperInvariant())
+        ' Module tag at the top right, then "Open ›" on hover. Its slot is as wide as the wider of the two,
+        ' so the title never shifts or runs under it on hover.
+        Dim moduleTag = ModuleDisplayName(Report.Module).ToUpperInvariant()
+        Dim tag = If(IsHovered, "Open ›", moduleTag)
         Dim tagFont = If(IsHovered, Theme.FontLabelSemibold, Theme.FontCaptionSemibold)
-        Dim tagSize = TextRenderer.MeasureText(g, tag, tagFont, Size.Empty, TextFormatFlags.NoPadding)
-        Dim tagRect As New Rectangle(content.Right - tagSize.Width, chip.Y, tagSize.Width, 18)
+        Dim slotWidth = Math.Max(TextRenderer.MeasureText(g, moduleTag, Theme.FontCaptionSemibold, Size.Empty, TextFormatFlags.NoPadding).Width,
+                                 TextRenderer.MeasureText(g, "Open ›", Theme.FontLabelSemibold, Size.Empty, TextFormatFlags.NoPadding).Width)
+        Dim tagRect As New Rectangle(content.Right - slotWidth, chip.Y, slotWidth, 18)
         TextRenderer.DrawText(g, tag, tagFont, tagRect, If(IsHovered, p.Accent, Theme.Muted),
                               TextFormatFlags.Right Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix)
 
@@ -87,15 +97,22 @@ Public Class ReportCard
         TextRenderer.DrawText(g, Report.Title, TitleFont, titleRect, Theme.Ink,
                               TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix)
 
-        ' Description: up to two lines under the title.
-        Dim descRect As New Rectangle(textLeft, chip.Y + 23, Math.Max(0, content.Right - textLeft), 36)
-        TextRenderer.DrawText(g, Report.Description, Theme.FontLabel, descRect, Theme.TextSecondary,
-                              TextFormatFlags.WordBreak Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix)
-
-        ' Filters along the bottom, above a hairline.
+        ' Filters along the bottom, under a hairline.
         Dim footY = content.Bottom - 18
+        Dim dividerY = footY - 8
+
+        ' Description: whole lines only (at most two) between the title and the hairline; the rest ends in "…".
+        Dim lineHeight = TextRenderer.MeasureText(g, "Ag", Theme.FontLabel, Size.Empty, TextFormatFlags.NoPadding).Height
+        Dim descTop = chip.Y + 24
+        Dim lines = Math.Max(0, Math.Min(2, (dividerY - 6 - descTop) \ Math.Max(1, lineHeight)))
+        If lines > 0 Then
+            Dim descRect As New Rectangle(textLeft, descTop, Math.Max(0, content.Right - textLeft), lines * lineHeight)
+            TextRenderer.DrawText(g, Report.Description, Theme.FontLabel, descRect, Theme.TextSecondary,
+                                  TextFormatFlags.WordBreak Or TextFormatFlags.EndEllipsis Or TextFormatFlags.TextBoxControl Or
+                                  TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix)
+        End If
         Using pen As New Pen(Theme.CardBorder)
-            g.DrawLine(pen, content.X, footY - 8, content.Right, footY - 8)
+            g.DrawLine(pen, content.X, dividerY, content.Right, dividerY)
         End Using
         Icons.Draw(g, Icons.Calendar, New Rectangle(content.X, footY, 14, 16), Theme.Muted, 8.5F)
         TextRenderer.DrawText(g, FilterCaption(Report), Theme.FontCaption, New Rectangle(content.X + 20, footY, Math.Max(0, content.Width - 20), 16),
