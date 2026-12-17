@@ -37,6 +37,14 @@ Public Class ucSupplierReturns
         UiHelpers.AddColumn(g, "DamageText", "Damage record", 115)
         UiHelpers.AddColumn(g, "Reason", "Reason", 145)
         UiHelpers.AddColumn(g, "StatusText", "Status", 92)
+
+        Card.Preview.Icon = Icons.Undo
+        Card.Preview.ExtraFields =
+            Function(o)
+                Dim r = DirectCast(o, SupplierReturnRow)
+                Return {New PreviewField("Recorded", r.CreatedAt.ToString("MMM d, yyyy h:mm tt", Globalization.CultureInfo.InvariantCulture) & " by " & r.CreatedByName),
+                        New PreviewField("Unit cost", UiHelpers.FormatPeso(r.CostPrice))}
+            End Function
     End Sub
 
     Protected Overrides Sub OnLoad(e As EventArgs)
@@ -72,16 +80,6 @@ Public Class ucSupplierReturns
                           End Sub
                End Function
     End Function
-
-    Protected Overrides Sub OnRowActivated()
-        Dim r = SelectedItem(Of SupplierReturnRow)()
-        If r Is Nothing Then Return
-        UiHelpers.ShowInfo(r.SretNo & "  ·  " & r.CreatedAt.ToString("MMM d, yyyy h:mm tt", Globalization.CultureInfo.InvariantCulture) & " by " & r.CreatedByName &
-                           Environment.NewLine & Environment.NewLine & "Supplier: " & r.SupplierName & Environment.NewLine &
-                           "Product: " & r.ProductName & " · " & UiHelpers.FormatQty(r.Qty) & " " & r.Unit & " (" & UiHelpers.FormatPeso(r.Value) & " at cost)" &
-                           Environment.NewLine & "Damage record: " & If(r.DamageText.Length = 0, "–", r.DamageText) &
-                           Environment.NewLine & "Reason: " & If(r.Reason, "–"))
-    End Sub
 
     Private Async Sub NewReturn()
         Dim damage As List(Of ReturnableDamage) = Nothing

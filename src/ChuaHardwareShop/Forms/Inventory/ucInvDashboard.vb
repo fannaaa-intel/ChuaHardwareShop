@@ -25,7 +25,6 @@ Public Class ucInvDashboard
     Private ReadOnly _recent As New TableCard With {.Title = "Recent movements", .Subtitle = "Latest stock ledger entries"}
     Private ReadOnly _lowList As New ListCard With {.Title = "Low stock", .Subtitle = "At or below the reorder level"}
     Private ReadOnly _btnCreatePr As New Button With {.Text = "Create PR", .Height = 36, .Width = 104, .Margin = New Padding(0, 0, 12, 0)}
-    Private ReadOnly _autoRefresh As New Timer With {.Interval = 60000}
     Private _loadVersion As Integer
     Private _loadedOnce As Boolean
     Private _data As InventoryDashboardData
@@ -45,6 +44,8 @@ Public Class ucInvDashboard
         UiHelpers.AddColumn(g, "TypeText", "Type", 90)
         UiHelpers.AddColumn(g, "QtyText", "Qty", 60, alignRight:=True)
         UiHelpers.AddColumn(g, "UserName", "By", 100)
+        _recent.Preview.TitleColumn = "ProductName"
+        _recent.Preview.Icon = Icons.Ledger
         _recent.EmptyMessage = "No stock movements yet."
         ColorQtyColumn(g)
 
@@ -54,9 +55,7 @@ Public Class ucInvDashboard
         _lowList.EmptyMessage = "All stocked up. Nothing is at its reorder level."
         ResumeLayout(True)
 
-        AddHandler _layout.RefreshButton.Click, Sub(s, e) StartLoad(quiet:=False)
         AddHandler _layout.RangeChips.SelectedIndexChanged, Sub(s, e) StartLoad(quiet:=False)
-        AddHandler _autoRefresh.Tick, Sub(s, e) StartLoad(quiet:=True)
         AddHandler _kpiSkus.Click, Sub(s, e) TryNavigate("inventory.products")
         AddHandler _kpiValue.Click, Sub(s, e) TryNavigate("inventory.products")
         AddHandler _kpiLow.Click, Sub(s, e) OpenLowStock(StockStatus.Low)
@@ -72,11 +71,6 @@ Public Class ucInvDashboard
         _btnCreatePr.Visible = Not ReadOnlyMode
         _layout.SetGreeting(If(Session.CurrentUser IsNot Nothing, Session.CurrentUser.FirstName, ""), DateTime.Now)
         StartLoad(quiet:=False)
-    End Sub
-
-    Protected Overrides Sub OnVisibleChanged(e As EventArgs)
-        MyBase.OnVisibleChanged(e)
-        _autoRefresh.Enabled = Visible
     End Sub
 
     Private Sub OpenLowStock(filter As StockStatus?)
@@ -103,7 +97,22 @@ Public Class ucInvDashboard
     ''' Loads every card. Skeletons show on the first load and on manual refreshes; the 60 s auto-refresh
     ''' is silent. An older load never overwrites a newer one.
     ''' </summary>
-    Private Async Sub StartLoad(quiet As Boolean)
+    Private Sub StartLoad(quiet As Boolean)
+        Dim unused = StartLoadAsync(quiet)
+    End Sub
+
+    Public Overrides ReadOnly Property SupportsLiveRefresh As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
+    ''' <summary>Shell auto-refresh: a quiet reload (no skeletons, no message boxes).</summary>
+    Public Overrides Function RefreshLiveAsync() As Task
+        Return StartLoadAsync(quiet:=True)
+    End Function
+
+    Private Async Function StartLoadAsync(quiet As Boolean) As Task
         _loadVersion += 1
         Dim version = _loadVersion
         Dim range = CType(Math.Max(0, _layout.RangeChips.SelectedIndex), DashboardRange)
@@ -125,7 +134,7 @@ Public Class ucInvDashboard
         Fill(data, animate:=Not _loadedOnce)
         _loadedOnce = True
         If showSkeletons Then SetLoading(False)
-    End Sub
+    End Function
 
     Private Sub SetLoading(loading As Boolean)
         _kpiSkus.IsLoading = loading
@@ -217,14 +226,6 @@ Public Class ucInvDashboard
                                                 String.Join(Environment.NewLine & "• ", result.Skipped)
         UiHelpers.ShowInfo(msg)
         StartLoad(quiet:=True)
-    End Sub
-
-    Protected Overrides Sub Dispose(disposing As Boolean)
-        If disposing Then
-            _autoRefresh.Stop()
-            _autoRefresh.Dispose()
-        End If
-        MyBase.Dispose(disposing)
     End Sub
 
 End Class

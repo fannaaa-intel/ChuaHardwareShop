@@ -33,6 +33,8 @@ Public Class ucStockAdjust
         Dim g = Card.Grid
         UiHelpers.AddColumn(g, "CreatedAt", "Requested", 150, "date")
         UiHelpers.AddColumn(g, "ProductName", "Product", 220)
+        Card.Preview.TitleColumn = "ProductName"
+        Card.Preview.Icon = Icons.Adjust
         UiHelpers.AddColumn(g, "QtyText", "Change", 70, alignRight:=True)
         UiHelpers.AddColumn(g, "Unit", "Unit", 45)
         UiHelpers.AddColumn(g, "CurrentStock", "Stock now", 75, "qty", alignRight:=True)

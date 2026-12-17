@@ -241,6 +241,7 @@ Public Class ucReceiving
         _grid.ReadOnly = False
         _grid.TabStop = True
         _grid.EditMode = DataGridViewEditMode.EditOnEnter
+        _itemsCard.PreviewOnDoubleClick = False   ' quantities are typed in place
         UiHelpers.CompactGrid(_grid, 4)
         UiHelpers.AddColumn(_grid, "ProductName", "Product", 185)
         UiHelpers.AddColumn(_grid, "Unit", "Unit", 40)
@@ -326,19 +327,19 @@ Public Class ucReceiving
                                                          If(gr.DamagedQty > 0D, " · " & UiHelpers.FormatQty(gr.DamagedQty) & " damaged on arrival", "") &
                                                          " (double-click for details)"
             End Sub
-        AddHandler r.CellDoubleClick,
-            Sub(s, e)
-                If e.RowIndex < 0 Then Return
-                Dim gr = TryCast(r.Rows(e.RowIndex).DataBoundItem, GoodsReceipt)
-                If gr Is Nothing Then Return
-                UiHelpers.ShowInfo(gr.GrNo & " for " & gr.PoNo & Environment.NewLine &
-                                   gr.SupplierName & If(gr.SupplierDrNo Is Nothing, "", "  ·  DR " & gr.SupplierDrNo) & Environment.NewLine &
-                                   gr.ReceivedAt.ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture) & " by " & gr.ReceivedByName & Environment.NewLine & Environment.NewLine &
-                                   gr.LineCount & " line(s): " & UiHelpers.FormatQty(gr.GoodQty) & " good" &
-                                   If(gr.DamagedQty > 0D, ", " & UiHelpers.FormatQty(gr.DamagedQty) & " damaged", "") & Environment.NewLine &
-                                   "Value: " & UiHelpers.FormatPeso(gr.GoodValue) &
-                                   If(gr.Remarks Is Nothing, "", Environment.NewLine & "Remarks: " & gr.Remarks))
-            End Sub
+        _recent.Preview.Title = "Goods receipts"
+        _recent.Preview.Icon = Icons.Receive
+        _recent.Preview.ExtraFields =
+            Function(o)
+                Dim gr = DirectCast(o, GoodsReceipt)
+                Return {New PreviewField("Supplier", gr.SupplierName),
+                        New PreviewField("Supplier DR no.", gr.SupplierDrNo),
+                        New PreviewField("Received", gr.ReceivedAt.ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture) & " by " & gr.ReceivedByName),
+                        New PreviewField("Lines", gr.LineCount.ToString(CultureInfo.InvariantCulture)),
+                        New PreviewField("Good qty", UiHelpers.FormatQty(gr.GoodQty)),
+                        New PreviewField("Damaged on arrival", If(gr.DamagedQty > 0D, UiHelpers.FormatQty(gr.DamagedQty), "None")),
+                        New PreviewField("Remarks", gr.Remarks, wide:=True)}
+            End Function
     End Sub
 
     Public Overrides Sub ApplyTheme(p As ModulePalette)
@@ -364,12 +365,12 @@ Public Class ucReceiving
         LoadRecent()
     End Sub
 
-    Private Async Sub LoadOrders(selectPoId As Integer?)
+    Private Async Sub LoadOrders(selectPoId As Integer?, Optional quiet As Boolean = False)
         Dim list As List(Of PurchaseOrder)
         Try
             list = Await Task.Run(Function() _service.GetReceivablePurchaseOrders())
         Catch ex As Exception
-            If IsDisposed Then Return
+            If IsDisposed OrElse quiet Then Return
             UiHelpers.ShowFailure("The purchase orders could not be loaded.", ex)
             Return
         End Try
@@ -389,13 +390,33 @@ Public Class ucReceiving
                        If(list.Any(Function(p) p.IsOverdue), " · " & list.Where(Function(p) p.IsOverdue).Count() & " overdue", "") & ". Pick one above."
     End Sub
 
-    Private Async Sub LoadRecent()
-        _recent.IsLoading = True
+    Private Sub LoadRecent()
+        Dim unused = LoadRecentAsync(quiet:=False)
+    End Sub
+
+    Public Overrides ReadOnly Property SupportsLiveRefresh As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Auto-refresh: the recent receipts, and the waiting purchase orders while none is picked
+    ''' (a delivery being typed in is never touched).
+    ''' </summary>
+    Public Overrides Async Function RefreshLiveAsync() As Task
+        If _cboPo.SelectedItem Is Nothing Then LoadOrders(Nothing, quiet:=True)
+        Await LoadRecentAsync(quiet:=True)
+    End Function
+
+    Private Async Function LoadRecentAsync(quiet As Boolean) As Task
+        If Not quiet Then _recent.IsLoading = True
         Dim list As List(Of GoodsReceipt)
         Try
             list = Await Task.Run(Function() _service.GetReceipts(DateTime.Today.AddDays(-29)))
         Catch ex As Exception
             If IsDisposed Then Return
+            If quiet Then Throw
             _recent.IsLoading = False
             _recent.SetList(Nothing)
             Return
@@ -404,7 +425,7 @@ Public Class ucReceiving
         _recent.IsLoading = False
         _recent.SetList(list)
         _recent.Subtitle = "Last 30 days · " & list.Count & " receipt(s) · " & UiHelpers.FormatPeso(list.Sum(Function(g) g.GoodValue), 0)
-    End Sub
+    End Function
 
     Private Async Sub PoChanged()
         Dim picked = TryCast(_cboPo.SelectedItem, PurchaseOrder)

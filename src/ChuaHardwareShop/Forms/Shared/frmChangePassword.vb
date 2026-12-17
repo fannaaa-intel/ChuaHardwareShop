@@ -17,6 +17,9 @@ Public Class frmChangePassword
     Private ReadOnly _btnCancel As New Button With {.Text = "Cancel", .DialogResult = DialogResult.Cancel}
     Private _busy As Boolean
 
+    ''' <summary>Set when the password was changed; shown by the caller after the dialog closes.</summary>
+    Public Property SuccessMessage As String
+
     ''' <param name="required">True right after a login with a default password: the subtitle explains why.</param>
     Public Sub New(Optional required As Boolean = False, Optional auth As AuthService = Nothing)
         _auth = If(auth, New AuthService())
@@ -112,7 +115,9 @@ Public Class frmChangePassword
             _lblError.Text = result.Message
             Return
         End If
-        UiHelpers.ShowInfo(result.Message)
+        ' Close first; the caller shows the success message once this dialog is gone,
+        ' so "Done" never sits on top of a finished form.
+        SuccessMessage = result.Message
         DialogResult = DialogResult.OK
         Close()
     End Sub

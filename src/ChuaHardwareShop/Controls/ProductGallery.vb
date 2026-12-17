@@ -98,12 +98,15 @@ Public Class ProductGallery
 #Region "Data and selection"
 
     ''' <summary>Shows <paramref name="items"/> (selection cleared) and starts loading their photos.</summary>
-    Public Sub SetItems(items As IList(Of Product))
+    ''' <param name="keepScroll">True for an auto-refresh: stay where the user scrolled to.</param>
+    Public Sub SetItems(items As IList(Of Product), Optional keepScroll As Boolean = False)
+        Dim scroll = New Point(-AutoScrollPosition.X, -AutoScrollPosition.Y)
         _items = If(items, New List(Of Product)())
         _selected = -1
         _hover = -1
         AutoScrollPosition = Point.Empty
         UpdateLayoutMetrics()
+        If keepScroll Then AutoScrollPosition = scroll
         UpdateShimmer()
         Invalidate()
         RaiseEvent SelectionChanged(Me, EventArgs.Empty)

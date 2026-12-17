@@ -21,6 +21,11 @@ Public Class frmMain
     Private ReadOnly _userChip As New UserChip()
     Private ReadOnly _bell As New ApprovalBell With {.Visible = False}
     Private ReadOnly _bellTimer As New Timer With {.Interval = 60000}
+    Private Const LiveIntervalSeconds As Integer = 30
+    Private ReadOnly _live As New LiveRefreshIndicator With {.IntervalSeconds = LiveIntervalSeconds}
+    Private ReadOnly _liveTimer As New Timer With {.Interval = 1000}
+    Private _liveElapsed As Integer
+    Private _liveBusy As Boolean
     Private ReadOnly _dashboards As New DashboardService()
     Private _bellVersion As Integer
     Private ReadOnly _userMenu As New ContextMenuStrip With {.ShowImageMargin = False, .Font = Theme.FontBody}
@@ -72,7 +77,7 @@ Public Class frmMain
         _btnMax.Margin = New Padding(0)
         _btnClose.Margin = New Padding(0)
         _bell.Margin = New Padding(0, -2, 2, 0)
-        _headerRight.Controls.AddRange(New Control() {_bell, _userChip, _btnLogout, separator, _btnMin, _btnMax, _btnClose})
+        _headerRight.Controls.AddRange(New Control() {_live, _bell, _userChip, _btnLogout, separator, _btnMin, _btnMax, _btnClose})
         _header.Controls.Add(_headerRight)
         UiHelpers.EnableDoubleBuffer(_header)
         UiHelpers.EnableDoubleBuffer(_content)
@@ -86,6 +91,7 @@ Public Class frmMain
         AddHandler _sidebar.PageClicked, Sub(s, key) NavigateTo(key)
         AddHandler _bell.Click, Sub(s, e) NavigateTo("admin.approvals")
         AddHandler _bellTimer.Tick, Sub(s, e) RefreshApprovalBell()
+        AddHandler _liveTimer.Tick, AddressOf LiveTimer_Tick
         MakeDraggable(_header)
     End Sub
 
@@ -99,6 +105,54 @@ Public Class frmMain
             _bellTimer.Start()
         End If
         SwitchModule(Session.DefaultModule())
+        _liveTimer.Start()
+    End Sub
+
+    ' ---- Auto-refresh of the open page ----
+
+    ''' <summary>False while a dialog (editor, preview, message) is open or the window is minimized.</summary>
+    Private Function CanRefreshNow() As Boolean
+        If WindowState = FormWindowState.Minimized OrElse Not Visible Then Return False
+        For Each f As Form In Application.OpenForms
+            If f IsNot Me AndAlso f.Visible AndAlso f.Modal Then Return False
+        Next
+        Return True
+    End Function
+
+    ''' <summary>Once a second: fills the indicator's ring and reloads the page every <see cref="LiveIntervalSeconds"/>.</summary>
+    Private Sub LiveTimer_Tick(sender As Object, e As EventArgs)
+        If _liveBusy Then Return
+        Dim page = TryCast(CurrentPage, PageBase)
+        If page Is Nothing OrElse Not page.SupportsLiveRefresh Then
+            _live.SetPaused(True, "This page has nothing to refresh")
+            Return
+        End If
+        If Not CanRefreshNow() Then
+            _live.SetPaused(True, "Auto-refresh waits while a window is open")
+            Return
+        End If
+        _live.SetPaused(False)
+        _liveElapsed += 1
+        _live.SetProgress(_liveElapsed / CDbl(LiveIntervalSeconds))
+        If _liveElapsed >= LiveIntervalSeconds Then RunLiveRefresh(page)
+    End Sub
+
+    Private Async Sub RunLiveRefresh(page As PageBase)
+        _liveBusy = True
+        _liveElapsed = 0
+        _live.BeginRefresh()
+        Dim ok = True
+        Try
+            Dim work = page.RefreshLiveAsync()
+            If work IsNot Nothing Then Await work
+        Catch ex As Exception
+            ok = False
+            Trace.TraceWarning("Auto-refresh of " & page.PageKey & " failed: " & ex.Message)
+        End Try
+        _liveBusy = False
+        If IsDisposed Then Return
+        _live.EndRefresh(ok)
+        If ok Then RefreshApprovalBell()
     End Sub
 
     ' ---- Approval bell (Admin only) ----
@@ -214,6 +268,8 @@ Public Class frmMain
         page.PageKey = info.Key
         page.ReadOnlyMode = Session.IsReadOnly(info.Module)
         LoadPage(page)
+        _liveElapsed = 0
+        _live.MarkFresh()
         _sidebar.ActivePageKey = info.Key
         RefreshApprovalBell()
         Return True
@@ -252,9 +308,11 @@ Public Class frmMain
 #Region "User menu, logout and closing"
 
     Private Sub ShowChangePassword(required As Boolean)
+        Dim message As String = Nothing
         Using dlg As New frmChangePassword(required, _auth)
-            dlg.ShowDialog(Me)
+            If dlg.ShowDialog(Me) = DialogResult.OK Then message = dlg.SuccessMessage
         End Using
+        If Not String.IsNullOrEmpty(message) Then UiHelpers.ShowSuccess(message)
     End Sub
 
     Private Sub DoLogout()
@@ -304,6 +362,8 @@ Public Class frmMain
             RemoveHandler ApprovalNotifier.Changed, AddressOf ApprovalNotifier_Changed
             _bellTimer.Stop()
             _bellTimer.Dispose()
+            _liveTimer.Stop()
+            _liveTimer.Dispose()
             _userMenu.Dispose()
         End If
         MyBase.Dispose(disposing)

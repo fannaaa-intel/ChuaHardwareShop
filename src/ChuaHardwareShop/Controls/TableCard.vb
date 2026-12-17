@@ -36,8 +36,54 @@ Public Class TableCard
         Controls.Add(_header)
         UiHelpers.StyleGrid(_grid)
         AddHandler _grid.DataBindingComplete, Sub(s, e) _grid.ClearSelection()
+        AddHandler _grid.CellDoubleClick,
+            Sub(s, e)
+                If PreviewOnDoubleClick AndAlso e.RowIndex >= 0 Then ShowPreview(e.RowIndex)
+            End Sub
+        AddHandler _grid.KeyDown,
+            Sub(s, e)
+                If PreviewOnDoubleClick AndAlso e.KeyCode = Keys.Enter AndAlso e.Modifiers = Keys.None AndAlso _grid.CurrentRow IsNot Nothing Then
+                    e.Handled = True
+                    ShowPreview(_grid.CurrentRow.Index)
+                End If
+            End Sub
         EmptyMessage = "No records yet."
     End Sub
+
+#Region "Preview"
+
+    ''' <summary>How rows look in the floating preview (title column, extra fields, actions ...).</summary>
+    <Browsable(False), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+    Public ReadOnly Property Preview As New PreviewOptions()
+
+    ''' <summary>
+    ''' When True (default) a double-click or Enter on a row opens <see cref="RecordPreview"/>. Turn it off for
+    ''' grids that edit in place or open their own detail window.
+    ''' </summary>
+    <Category("Behavior"), DefaultValue(True)>
+    Public Property PreviewOnDoubleClick As Boolean = True
+
+    ''' <summary>Opens the floating preview of row <paramref name="rowIndex"/> (the current row when -1).</summary>
+    Public Sub ShowPreview(Optional rowIndex As Integer = -1)
+        If rowIndex < 0 AndAlso _grid.CurrentRow IsNot Nothing Then rowIndex = _grid.CurrentRow.Index
+        If rowIndex < 0 OrElse rowIndex >= _grid.Rows.Count OrElse _isLoading Then Return
+        If String.IsNullOrEmpty(Preview.BadgeColumn) Then Preview.BadgeColumn = _badgeColumn
+        If Preview.BadgeKindOf Is Nothing Then Preview.BadgeKindOf = _badgeKinds
+        RecordPreview.ShowFor(_grid, rowIndex, Preview, Title)
+    End Sub
+
+    ''' <summary>Opens the preview of the row bound to <paramref name="item"/> (e.g. the product picked in the gallery).</summary>
+    Public Sub ShowPreviewOf(item As Object)
+        If item Is Nothing Then Return
+        For Each row As DataGridViewRow In _grid.Rows
+            If row.DataBoundItem Is item Then
+                ShowPreview(row.Index)
+                Return
+            End If
+        Next
+    End Sub
+
+#End Region
 
 #Region "Properties"
 

@@ -31,6 +31,8 @@ Public Class ucDamaged
         Dim g = Card.Grid
         UiHelpers.AddColumn(g, "CreatedAt", "Reported", 150, "date")
         UiHelpers.AddColumn(g, "ProductName", "Product", 220)
+        Card.Preview.TitleColumn = "ProductName"
+        Card.Preview.Icon = Icons.Damaged
         UiHelpers.AddColumn(g, "Qty", "Qty", 60, "qty", alignRight:=True)
         UiHelpers.AddColumn(g, "Unit", "Unit", 45)
         UiHelpers.AddColumn(g, "SourceText", "Source", 95)

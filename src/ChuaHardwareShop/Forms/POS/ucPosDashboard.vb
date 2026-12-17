@@ -21,7 +21,6 @@ Public Class ucPosDashboard
     Private ReadOnly _lastSales As New TableCard With {.Title = "Last 10 sales", .Subtitle = "Your most recent invoices"}
     Private ReadOnly _topProducts As New ListCard With {.Title = "Top products today", .Subtitle = "All cashiers, net of returns"}
     Private ReadOnly _btnNewSale As New Button With {.Text = "New sale  (F1)", .Height = 38, .Width = 150, .Margin = New Padding(0, 0, 8, 0)}
-    Private ReadOnly _autoRefresh As New Timer With {.Interval = 60000}
     Private _loadVersion As Integer
     Private _loadedOnce As Boolean
 
@@ -47,13 +46,12 @@ Public Class ucPosDashboard
         UiHelpers.AddColumn(g, "Total", "Total", 75, "peso", alignRight:=True)
         UiHelpers.AddColumn(g, "StatusText", "Status", 95)
         _lastSales.BadgeColumn = "StatusText"
+        _lastSales.PreviewOnDoubleClick = False   ' opens the full sale details instead
         _lastSales.EmptyMessage = "No sales yet. Press F1 to start one."
         _topProducts.EmptyMessage = "Nothing sold yet today."
         ResumeLayout(True)
 
         AddHandler _btnNewSale.Click, Sub(s, e) TryNavigate("pos.newsale")
-        AddHandler _layout.RefreshButton.Click, Sub(s, e) StartLoad(quiet:=False)
-        AddHandler _autoRefresh.Tick, Sub(s, e) StartLoad(quiet:=True)
         AddHandler _kpiSales.Click, Sub(s, e) TryNavigate("pos.history")
         AddHandler _kpiTx.Click, Sub(s, e) TryNavigate("pos.history")
         AddHandler _kpiAvg.Click, Sub(s, e) TryNavigate("pos.history")
@@ -67,11 +65,6 @@ Public Class ucPosDashboard
         If DesignMode Then Return
         _layout.SetGreeting(If(Session.CurrentUser IsNot Nothing, Session.CurrentUser.FirstName, ""), DateTime.Now)
         StartLoad(quiet:=False)
-    End Sub
-
-    Protected Overrides Sub OnVisibleChanged(e As EventArgs)
-        MyBase.OnVisibleChanged(e)
-        _autoRefresh.Enabled = Visible
     End Sub
 
     ''' <summary>F1 starts a new sale from the dashboard.</summary>
@@ -93,7 +86,22 @@ Public Class ucPosDashboard
 
 #Region "Loading"
 
-    Private Async Sub StartLoad(quiet As Boolean)
+    Private Sub StartLoad(quiet As Boolean)
+        Dim unused = StartLoadAsync(quiet)
+    End Sub
+
+    Public Overrides ReadOnly Property SupportsLiveRefresh As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
+    ''' <summary>Shell auto-refresh: a quiet reload (no skeletons, no message boxes).</summary>
+    Public Overrides Function RefreshLiveAsync() As Task
+        Return StartLoadAsync(quiet:=True)
+    End Function
+
+    Private Async Function StartLoadAsync(quiet As Boolean) As Task
         If Not Session.IsLoggedIn Then Return
         _loadVersion += 1
         Dim version = _loadVersion
@@ -115,7 +123,7 @@ Public Class ucPosDashboard
         Fill(data, animate:=Not _loadedOnce)
         _loadedOnce = True
         If showSkeletons Then SetLoading(False)
-    End Sub
+    End Function
 
     Private Sub SetLoading(loading As Boolean)
         For Each k In {_kpiSales, _kpiTx, _kpiAvg, _kpiReturns}
@@ -167,13 +175,5 @@ Public Class ucPosDashboard
     End Sub
 
 #End Region
-
-    Protected Overrides Sub Dispose(disposing As Boolean)
-        If disposing Then
-            _autoRefresh.Stop()
-            _autoRefresh.Dispose()
-        End If
-        MyBase.Dispose(disposing)
-    End Sub
 
 End Class

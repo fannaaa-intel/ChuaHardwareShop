@@ -52,6 +52,13 @@ Public Class ucLowStock
         UiHelpers.AddColumn(g, "SupplierName", "Preferred supplier", 140)
         UiHelpers.AddColumn(g, "OpenPrNo", "Open PR", 105)
         UiHelpers.AddColumn(g, "StatusText", "Status", 70)
+        Card.Preview.TitleColumn = "ListName"
+        Card.Preview.Icon = Icons.LowStock
+        Card.Preview.Actions.Add(New PreviewAction("Tick for a purchase request", Sub(o)
+                                                                                         SetTicked(DirectCast(o, LowStockItem), True)
+                                                                                         Card.Grid.Invalidate()
+                                                                                     End Sub, primary:=True,
+                                                   isAvailable:=Function(o) Not ReadOnlyMode AndAlso Not DirectCast(o, LowStockItem).Selected))
 
         AddHandler g.CurrentCellDirtyStateChanged,
             Sub(s, e)
@@ -130,6 +137,13 @@ Public Class ucLowStock
         _btnCreate.Width = Math.Max(96, TextRenderer.MeasureText(_btnCreate.Text, Theme.FontBodySemibold).Width + 36)
         _btnSelectAll.Enabled = _items.Count > 0
         _btnSelectAll.Text = If(_items.Count > 0 AndAlso _items.All(Function(i) i.Selected), "Clear all", "Select all")
+    End Sub
+
+    ''' <summary>Double-click on the tick box only ticks; anywhere else opens the preview.</summary>
+    Protected Overrides Sub OnRowActivated()
+        Dim cell = Card.Grid.CurrentCell
+        If cell IsNot Nothing AndAlso cell.ColumnIndex = _checkColumn.Index Then Return
+        MyBase.OnRowActivated()
     End Sub
 
     Private Sub SetTicked(item As LowStockItem, ticked As Boolean)

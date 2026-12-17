@@ -48,6 +48,18 @@ Public Class ucAuditLog
         UiHelpers.AddColumn(g, "Action", "Action", 140)
         UiHelpers.AddColumn(g, "DetailsLine", "Details", 420)
 
+        Card.Preview.Icon = Icons.AuditLog
+        Card.Preview.TitleColumn = "Action"
+        Card.Preview.HiddenColumns.Add("DetailsLine")
+        Card.Preview.HiddenColumns.Add("CreatedAt")
+        Card.Preview.ExtraFields =
+            Function(o)
+                Dim row = DirectCast(o, AuditLogEntry)
+                Return {New PreviewField("When", row.CreatedAt.ToString("ddd, MMM d, yyyy h:mm:ss tt", CultureInfo.InvariantCulture)),
+                        New PreviewField("Username", row.Username),
+                        New PreviewField("Details", If(String.IsNullOrWhiteSpace(row.Details), "(no details)", row.Details), wide:=True)}
+            End Function
+
         UiHelpers.StyleSecondaryButton(_btnPrev)
         UiHelpers.StyleSecondaryButton(_btnNext)
         _btnPrev.Height = 36
@@ -163,17 +175,6 @@ Public Class ucAuditLog
                 _user.SetItems(items)
                 _user.SelectWhere(Function(o) DirectCast(o, LookupItem).Id = keepId)
             End Sub)
-    End Sub
-
-    Protected Overrides Sub OnRowActivated()
-        Dim row = SelectedItem(Of AuditLogEntry)()
-        If row Is Nothing Then Return
-        Dim nl = Environment.NewLine
-        MessageDialog.ShowMessage(FindForm(), MessageKind.Info,
-                                  row.CreatedAt.ToString("ddd, MMM d, yyyy h:mm:ss tt", CultureInfo.InvariantCulture) & nl &
-                                  row.UserText & If(String.IsNullOrEmpty(row.Username), "", " (" & row.Username & ")") & nl & nl &
-                                  If(String.IsNullOrWhiteSpace(row.Details), "(no details)", row.Details),
-                                  row.Module & " · " & row.Action)
     End Sub
 
 End Class

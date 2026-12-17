@@ -31,7 +31,7 @@ Public Class ucSettings
     Private ReadOnly _status As New Label With {.AutoSize = True, .Font = Theme.FontLabel, .ForeColor = Theme.Muted, .UseMnemonic = False,
                                                 .Margin = New Padding(2, 16, 0, 0),
                                                 .Text = "Changes apply to every screen as soon as you save."}
-    Private ReadOnly _btnReload As New Button With {.Text = "Reload", .Height = 40, .Width = 100, .Margin = New Padding(8, 5, 0, 0)}
+    Private ReadOnly _btnReload As New Button With {.Text = "Discard changes", .Height = 40, .Width = 150, .Margin = New Padding(8, 5, 0, 0)}
     Private ReadOnly _btnSave As New Button With {.Text = "Save changes", .Height = 40, .Width = 140, .Margin = New Padding(8, 5, 0, 0)}
     Private _loading As Boolean
     Private _building As Boolean
@@ -100,6 +100,30 @@ Public Class ucSettings
         Build(list)
         UpdateDirty()
     End Sub
+
+    Public Overrides ReadOnly Property SupportsLiveRefresh As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Auto-refresh: when nobody is editing here and another PC saved different settings, show them.
+    ''' Unsaved changes are never overwritten.
+    ''' </summary>
+    Public Overrides Async Function RefreshLiveAsync() As Task
+        If _loading OrElse _building OrElse _editors.Count = 0 OrElse ChangedValues().Count > 0 Then Return
+        Dim list = Await Task.Run(Function() _service.GetSettings())
+        If IsDisposed OrElse _loading OrElse _building OrElse ChangedValues().Count > 0 Then Return
+        Dim same = list.Count = _editors.Count AndAlso
+                   list.All(Function(d) _editors.Any(Function(ed) String.Equals(ed.Definition.Key, d.Key, StringComparison.OrdinalIgnoreCase) AndAlso
+                                                                  String.Equals(If(ed.Definition.Value, ""), If(d.Value, ""), StringComparison.Ordinal)))
+        If same Then Return
+        Dim pos = _scroll.AutoScrollPosition
+        Build(list)
+        UpdateDirty()
+        _scroll.AutoScrollPosition = New Point(-pos.X, -pos.Y)
+    End Function
 
     Private Sub Build(list As List(Of SettingDefinition))
         _building = True
@@ -273,6 +297,7 @@ Public Class ucSettings
         If _building OrElse _loading Then Return
         Dim n = ChangedValues().Count
         _btnSave.Enabled = n > 0
+        _btnReload.Enabled = n > 0
         _status.Text = If(n = 0, "Changes apply to every screen as soon as you save.",
                           n & If(n = 1, " unsaved change", " unsaved changes"))
         _status.ForeColor = If(n = 0, Theme.Muted, Theme.Warning)

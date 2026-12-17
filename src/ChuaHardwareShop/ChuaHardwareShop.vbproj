@@ -224,6 +224,12 @@
     <Compile Include="Controls\Sidebar.vb">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Controls\RecordPreview.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\LiveRefreshIndicator.vb">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Controls\TableCard.vb">
       <SubType>Code</SubType>
     </Compile>

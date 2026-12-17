@@ -310,6 +310,28 @@ Public Class ucNewSale
         BeginInvoke(New Action(AddressOf FocusSearch))
     End Sub
 
+    Public Overrides ReadOnly Property SupportsLiveRefresh As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' Auto-refresh: the stock on hand of the items in the cart (other tills sell too). Prices are re-checked
+    ''' at Pay, so the total never changes under the cashier; nothing is done while a cell is being edited.
+    ''' </summary>
+    Public Overrides Async Function RefreshLiveAsync() As Task
+        If _busy OrElse _cart.Count = 0 OrElse _grid.IsCurrentCellInEditMode Then Return
+        Dim ids = _cart.Select(Function(l) l.ProductId).Distinct().ToList()
+        Dim fresh = Await Task.Run(Function() _service.RefreshProducts(ids))
+        If IsDisposed OrElse _busy Then Return
+        For Each l In _cart
+            Dim p = fresh.FirstOrDefault(Function(x) x.ProductId = l.ProductId)
+            If p IsNot Nothing Then l.StockOnHand = p.StockQty
+        Next
+        _grid.Invalidate()
+    End Function
+
     ''' <summary>Keeps the cart when the cashier opens another page; it comes back on return (same user).</summary>
     Private Sub ParkCart()
         If Not Session.IsLoggedIn Then Return

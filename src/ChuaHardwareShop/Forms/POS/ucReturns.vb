@@ -214,6 +214,7 @@ Public Class ucReturns
         _grid.ReadOnly = False
         _grid.TabStop = True
         _grid.EditMode = DataGridViewEditMode.EditOnEnter
+        _itemsCard.PreviewOnDoubleClick = False   ' quantities are typed in place
         UiHelpers.AddColumn(_grid, "ProductName", "Product", 175)
         UiHelpers.AddColumn(_grid, "SoldText", "Sold", 60, alignRight:=True)
         UiHelpers.AddColumn(_grid, "Returned", "Ret'd", 58, "qty", alignRight:=True)
@@ -283,15 +284,16 @@ Public Class ucReturns
                 Dim row = TryCast(r.Rows(e.RowIndex).DataBoundItem, SaleReturnRow)
                 If row IsNot Nothing Then e.ToolTipText = row.CreatedAt.ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture) & " · " & row.ItemsText & " (double-click for details)"
             End Sub
-        AddHandler r.CellDoubleClick,
-            Sub(s, e)
-                If e.RowIndex < 0 Then Return
-                Dim row = TryCast(r.Rows(e.RowIndex).DataBoundItem, SaleReturnRow)
-                If row IsNot Nothing Then UiHelpers.ShowInfo(row.ReturnNo & " on " & row.InvoiceNo & Environment.NewLine &
-                                                             row.CreatedAt.ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture) & " by " & row.ProcessedByName &
-                                                             Environment.NewLine & Environment.NewLine & row.ItemsText & Environment.NewLine &
-                                                             "Reason: " & row.Reason & Environment.NewLine & "Refund: " & UiHelpers.FormatPeso(row.RefundAmount))
-            End Sub
+        _recent.Preview.Title = "Sale returns"
+        _recent.Preview.Icon = Icons.Undo
+        _recent.Preview.ExtraFields =
+            Function(o)
+                Dim row = DirectCast(o, SaleReturnRow)
+                Return {New PreviewField("When", row.CreatedAt.ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture)),
+                        New PreviewField("Processed by", row.ProcessedByName),
+                        New PreviewField("Items", row.ItemsText, wide:=True),
+                        New PreviewField("Reason", row.Reason, wide:=True)}
+            End Function
     End Sub
 
     Public Overrides Sub ApplyTheme(p As ModulePalette)
@@ -317,13 +319,29 @@ Public Class ucReturns
         End If
     End Sub
 
-    Private Async Sub LoadRecent()
-        _recent.IsLoading = True
+    Private Sub LoadRecent()
+        Dim unused = LoadRecentAsync(quiet:=False)
+    End Sub
+
+    Public Overrides ReadOnly Property SupportsLiveRefresh As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
+    ''' <summary>Auto-refresh: only the recent-returns list; the invoice being returned is left alone.</summary>
+    Public Overrides Function RefreshLiveAsync() As Task
+        Return LoadRecentAsync(quiet:=True)
+    End Function
+
+    Private Async Function LoadRecentAsync(quiet As Boolean) As Task
+        If Not quiet Then _recent.IsLoading = True
         Dim list As List(Of SaleReturnRow)
         Try
             list = Await Task.Run(Function() _service.GetReturns(DateTime.Today.AddDays(-29)))
         Catch ex As Exception
             If IsDisposed Then Return
+            If quiet Then Throw
             _recent.IsLoading = False
             _recent.SetList(Nothing)
             Return
@@ -332,7 +350,7 @@ Public Class ucReturns
         _recent.IsLoading = False
         _recent.SetList(list)
         _recent.Subtitle = "Last 30 days · " & list.Count & " return(s) · " & UiHelpers.FormatPeso(list.Sum(Function(x) x.RefundAmount)) & " refunded"
-    End Sub
+    End Function
 
     Private Async Sub FindInvoice()
         Dim inv = _txtInvoice.Text.Trim()

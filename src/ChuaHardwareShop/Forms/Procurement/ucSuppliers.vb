@@ -42,6 +42,17 @@ Public Class ucSuppliers
         UiHelpers.AddColumn(g, "TotalPurchased", "Purchased", 100, "peso", alignRight:=True)
         UiHelpers.AddColumn(g, "LastOrderDate", "Last order", 90, "MMM d, yyyy")
         UiHelpers.AddColumn(g, "StatusText", "Status", 80)
+
+        Card.Preview.Icon = Icons.Supplier
+        Card.Preview.ExtraFields =
+            Function(o)
+                Dim s = DirectCast(o, Supplier)
+                Return {New PreviewField("Purchase orders", s.PoCount.ToString(Globalization.CultureInfo.InvariantCulture)),
+                        New PreviewField("Address", s.Address, wide:=True)}
+            End Function
+        Card.Preview.Actions.Add(New PreviewAction("History", Sub(o) ShowHistory()))
+        Card.Preview.Actions.Add(New PreviewAction("Edit supplier", Sub(o) OpenEditor(DirectCast(o, Supplier)), primary:=True,
+                                                   isAvailable:=Function(o) Not ReadOnlyMode))
     End Sub
 
     Protected Overrides Sub OnLoad(e As EventArgs)
@@ -76,10 +87,6 @@ Public Class ucSuppliers
         _btnEdit.Enabled = s IsNot Nothing
         _btnToggle.Enabled = s IsNot Nothing
         _btnToggle.Text = If(s IsNot Nothing AndAlso Not s.IsActive, "Activate", "Deactivate")
-    End Sub
-
-    Protected Overrides Sub OnRowActivated()
-        If ReadOnlyMode Then ShowHistory() Else EditSelected()
     End Sub
 
     Private Sub EditSelected()

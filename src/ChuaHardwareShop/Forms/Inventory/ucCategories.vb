@@ -27,6 +27,8 @@ Public Class ucCategories
         UiHelpers.AddColumn(g, "Name", "Category", 300)
         UiHelpers.AddColumn(g, "ProductCount", "Active products", 120, "#,##0", alignRight:=True)
         UiHelpers.AddColumn(g, "StatusText", "Status", 110)
+        Card.Preview.Icon = Icons.Tag
+        Card.Preview.Actions.Add(New PreviewAction("Rename", Sub(o) RenameSelected(), primary:=True, isAvailable:=Function(o) Not ReadOnlyMode))
     End Sub
 
     Protected Overrides Sub OnLoad(e As EventArgs)
@@ -59,10 +61,6 @@ Public Class ucCategories
         _btnRename.Enabled = c IsNot Nothing
         _btnToggle.Enabled = c IsNot Nothing
         _btnToggle.Text = If(c IsNot Nothing AndAlso Not c.IsActive, "Activate", "Deactivate")
-    End Sub
-
-    Protected Overrides Sub OnRowActivated()
-        If Not ReadOnlyMode Then RenameSelected()
     End Sub
 
     Private Sub AddNew()

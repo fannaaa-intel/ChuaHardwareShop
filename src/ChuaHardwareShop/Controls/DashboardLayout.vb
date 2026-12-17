@@ -13,7 +13,6 @@ Public NotInheritable Class DashboardLayout
     Public ReadOnly Property GreetingLabel As Label
     Public ReadOnly Property DateLabel As Label
     Public ReadOnly Property RangeChips As ChipGroup
-    Public ReadOnly Property RefreshButton As IconButton
     Public ReadOnly Property HeaderActions As FlowLayoutPanel
     Public ReadOnly Property KpiRow As TableLayoutPanel
     Public ReadOnly Property MainRow As TableLayoutPanel
@@ -54,14 +53,9 @@ Public NotInheritable Class DashboardLayout
             .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .WrapContents = False,
             .BackColor = Color.Transparent, .Anchor = AnchorStyles.Right, .Margin = Padding.Empty, .Padding = Padding.Empty
         }
-        RangeChips = New ChipGroup With {.Margin = New Padding(0, 2, 8, 0)}
+        RangeChips = New ChipGroup With {.Margin = New Padding(0, 2, 0, 0)}
         RangeChips.SetItems(RangeItems)
-        RefreshButton = New IconButton With {
-            .Glyph = Icons.Refresh, .ButtonStyle = IconButtonStyle.Outline, .Size = New Size(36, 36),
-            .ToolTipText = "Refresh", .Margin = Padding.Empty
-        }
         HeaderActions.Controls.Add(RangeChips)
-        HeaderActions.Controls.Add(RefreshButton)
         Header.Controls.Add(greetingBox, 0, 0)
         Header.Controls.Add(HeaderActions, 1, 0)
 

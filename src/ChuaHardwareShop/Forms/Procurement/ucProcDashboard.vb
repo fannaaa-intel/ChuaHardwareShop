@@ -25,7 +25,6 @@ Public Class ucProcDashboard
     Private ReadOnly _top As New ListCard With {.Title = "Top suppliers", .Subtitle = ""}
     Private ReadOnly _open As New TableCard With {.Title = "Open purchase orders", .Subtitle = ""}
     Private ReadOnly _expected As New ListCard With {.Title = "Expected deliveries", .Subtitle = "Approved POs, soonest first"}
-    Private ReadOnly _autoRefresh As New Timer With {.Interval = 60000}
     Private _loadVersion As Integer
     Private _loadedOnce As Boolean
 
@@ -57,6 +56,7 @@ Public Class ucProcDashboard
                     e.CellStyle.SelectionForeColor = Theme.Danger
                 End If
             End Sub
+        _open.PreviewOnDoubleClick = False   ' opens the purchase order itself
         AddHandler g.CellDoubleClick,
             Sub(s, e)
                 If e.RowIndex < 0 Then Return
@@ -68,9 +68,7 @@ Public Class ucProcDashboard
         _expected.EmptyMessage = "No approved purchase orders are waiting for a delivery."
         ResumeLayout(True)
 
-        AddHandler _layout.RefreshButton.Click, Sub(s, e) StartLoad(quiet:=False)
         AddHandler _layout.RangeChips.SelectedIndexChanged, Sub(s, e) StartLoad(quiet:=False)
-        AddHandler _autoRefresh.Tick, Sub(s, e) StartLoad(quiet:=True)
         AddHandler _kpiPrs.Click, Sub(s, e) OpenRequests()
         AddHandler _kpiApproval.Click, Sub(s, e) OpenOrders(1, Nothing)
         AddHandler _kpiDeliveries.Click, Sub(s, e) OpenReceiving(Nothing)
@@ -87,11 +85,6 @@ Public Class ucProcDashboard
         If DesignMode Then Return
         _layout.SetGreeting(If(Session.CurrentUser IsNot Nothing, Session.CurrentUser.FirstName, ""), DateTime.Now)
         StartLoad(quiet:=False)
-    End Sub
-
-    Protected Overrides Sub OnVisibleChanged(e As EventArgs)
-        MyBase.OnVisibleChanged(e)
-        _autoRefresh.Enabled = Visible
     End Sub
 
 #Region "Navigation"
@@ -123,7 +116,22 @@ Public Class ucProcDashboard
     ''' Loads every card. Skeletons show on the first load and on manual refreshes; the 60 s auto-refresh
     ''' is silent. An older load never overwrites a newer one.
     ''' </summary>
-    Private Async Sub StartLoad(quiet As Boolean)
+    Private Sub StartLoad(quiet As Boolean)
+        Dim unused = StartLoadAsync(quiet)
+    End Sub
+
+    Public Overrides ReadOnly Property SupportsLiveRefresh As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
+    ''' <summary>Shell auto-refresh: a quiet reload (no skeletons, no message boxes).</summary>
+    Public Overrides Function RefreshLiveAsync() As Task
+        Return StartLoadAsync(quiet:=True)
+    End Function
+
+    Private Async Function StartLoadAsync(quiet As Boolean) As Task
         _loadVersion += 1
         Dim version = _loadVersion
         Dim range = CType(Math.Max(0, _layout.RangeChips.SelectedIndex), DashboardRange)
@@ -144,7 +152,7 @@ Public Class ucProcDashboard
         Fill(data, animate:=Not _loadedOnce)
         _loadedOnce = True
         If showSkeletons Then SetLoading(False)
-    End Sub
+    End Function
 
     Private Sub SetLoading(loading As Boolean)
         _kpiPrs.IsLoading = loading
@@ -226,13 +234,5 @@ Public Class ucProcDashboard
     End Function
 
 #End Region
-
-    Protected Overrides Sub Dispose(disposing As Boolean)
-        If disposing Then
-            _autoRefresh.Stop()
-            _autoRefresh.Dispose()
-        End If
-        MyBase.Dispose(disposing)
-    End Sub
 
 End Class

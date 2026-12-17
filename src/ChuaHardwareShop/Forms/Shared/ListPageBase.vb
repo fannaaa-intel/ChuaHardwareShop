@@ -54,6 +54,8 @@ Public Class ListPageBase
         AutoScrollMinSize = New Size(960, 480)
 
         Card.Grid.AutoGenerateColumns = False
+        ' Double-click / Enter go through OnRowActivated (default: the floating preview).
+        Card.PreviewOnDoubleClick = False
         AddHandler Card.Grid.SelectionChanged, Sub(s, e) OnSelectionChanged()
         AddHandler Card.Grid.CellDoubleClick,
             Sub(s, e)
@@ -151,11 +153,31 @@ Public Class ListPageBase
     End Function
 
     ''' <summary>Loads the page again (skeletons first unless <paramref name="quiet"/>).</summary>
-    Protected Async Sub ReloadData(Optional quiet As Boolean = False)
+    Protected Sub ReloadData(Optional quiet As Boolean = False)
+        Dim unused = LoadAsync(quiet, live:=False)
+    End Sub
+
+    ''' <summary>True while an auto-refresh binds its result (e.g. keep a gallery's scroll position).</summary>
+    Protected ReadOnly Property IsLiveRefreshing As Boolean
+
+    Public Overrides ReadOnly Property SupportsLiveRefresh As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
+    ''' <summary>Auto-refresh: a quiet reload that keeps the selected row and the scroll position.</summary>
+    Public Overrides Function RefreshLiveAsync() As Task
+        If Card.IsLoading OrElse Not Enabled Then Return Task.CompletedTask
+        Return LoadAsync(quiet:=True, live:=True)
+    End Function
+
+    Private Async Function LoadAsync(quiet As Boolean, live As Boolean) As Task
         Dim query As Func(Of Action)
         Try
             query = BeginLoad()
         Catch ex As Exception
+            If live Then Throw
             UiHelpers.ShowFailure("The list could not be loaded.", ex)
             Return
         End Try
@@ -164,19 +186,98 @@ Public Class ListPageBase
         _loadVersion += 1
         Dim version = _loadVersion
         If Not quiet Then Card.IsLoading = True
+        Dim view = If(live, GridView.Capture(Card.Grid, AddressOf RowKey), Nothing)
         Try
             Dim bind = Await Task.Run(query)
             If IsDisposed OrElse version <> _loadVersion Then Return
             Card.IsLoading = False
-            If bind IsNot Nothing Then bind()
+            _IsLiveRefreshing = live
+            Try
+                If bind IsNot Nothing Then bind()
+                If view IsNot Nothing Then view.Restore(Card.Grid, AddressOf RowKey)
+            Finally
+                _IsLiveRefreshing = False
+            End Try
             OnSelectionChanged()
         Catch ex As Exception
             If IsDisposed OrElse version <> _loadVersion Then Return
+            ' An auto-refresh that fails keeps the rows on screen; the shell's indicator shows the problem.
+            If live Then Throw
             Card.IsLoading = False
             Card.SetList(Nothing)
             UiHelpers.ShowFailure("The list could not be loaded.", ex)
         End Try
-    End Sub
+    End Function
+
+    Private Shared ReadOnly KeyProperties As New Dictionary(Of Type, Reflection.PropertyInfo)
+
+    ''' <summary>
+    ''' Identifies a row's object across reloads (to keep it selected): by default its Id property
+    ''' (ProductId, SaleId ...). Override when the rows have no such property.
+    ''' </summary>
+    Protected Overridable Function RowKey(item As Object) As String
+        If item Is Nothing Then Return Nothing
+        Dim drv = TryCast(item, DataRowView)
+        If drv IsNot Nothing Then Return Convert.ToString(drv.Row.ItemArray.FirstOrDefault(), Globalization.CultureInfo.InvariantCulture)
+        Dim t = item.GetType()
+        Dim prop As Reflection.PropertyInfo = Nothing
+        SyncLock KeyProperties
+            If Not KeyProperties.TryGetValue(t, prop) Then
+                Dim candidates = t.GetProperties(Reflection.BindingFlags.Public Or Reflection.BindingFlags.Instance).
+                    Where(Function(p) p.GetIndexParameters().Length = 0 AndAlso p.CanRead AndAlso p.Name.EndsWith("Id", StringComparison.Ordinal)).ToList()
+                prop = If(candidates.FirstOrDefault(Function(p) p.Name = "Id"),
+                          If(candidates.FirstOrDefault(Function(p) String.Equals(p.Name, t.Name & "Id", StringComparison.OrdinalIgnoreCase)),
+                             candidates.FirstOrDefault()))
+                KeyProperties(t) = prop
+            End If
+        End SyncLock
+        If prop Is Nothing Then Return Nothing
+        Return Convert.ToString(prop.GetValue(item), Globalization.CultureInfo.InvariantCulture)
+    End Function
+
+    ''' <summary>Selected row and scroll position of a grid, kept over an auto-refresh.</summary>
+    Private NotInheritable Class GridView
+        Private _key As String
+        Private _rowIndex As Integer = -1
+        Private _firstRow As Integer = -1
+        Private _hOffset As Integer
+
+        Public Shared Function Capture(grid As DataGridView, keyOf As Func(Of Object, String)) As GridView
+            Dim v As New GridView()
+            Try
+                If grid.SelectedRows.Count > 0 Then
+                    v._rowIndex = grid.SelectedRows(0).Index
+                    v._key = keyOf(grid.SelectedRows(0).DataBoundItem)
+                End If
+                v._firstRow = grid.FirstDisplayedScrollingRowIndex
+                v._hOffset = grid.HorizontalScrollingOffset
+            Catch ex As InvalidOperationException
+            End Try
+            Return v
+        End Function
+
+        Public Sub Restore(grid As DataGridView, keyOf As Func(Of Object, String))
+            Try
+                If grid.Rows.Count = 0 Then Return
+                If grid.SelectedRows.Count = 0 AndAlso _rowIndex >= 0 Then
+                    Dim match As DataGridViewRow = Nothing
+                    If _key IsNot Nothing Then
+                        match = grid.Rows.Cast(Of DataGridViewRow)().FirstOrDefault(Function(r) String.Equals(keyOf(r.DataBoundItem), _key, StringComparison.Ordinal))
+                    End If
+                    If match IsNot Nothing Then
+                        Dim cell = match.Cells.Cast(Of DataGridViewCell)().FirstOrDefault(Function(c) c.Visible)
+                        If cell IsNot Nothing Then grid.CurrentCell = cell
+                        match.Selected = True
+                    End If
+                End If
+                If _firstRow >= 0 Then grid.FirstDisplayedScrollingRowIndex = Math.Min(_firstRow, grid.Rows.Count - 1)
+                If _hOffset > 0 Then grid.HorizontalScrollingOffset = _hOffset
+            Catch ex As InvalidOperationException
+                ' Rows hidden or the grid not shown: nothing to restore.
+            Catch ex As ArgumentOutOfRangeException
+            End Try
+        End Sub
+    End Class
 
     ''' <summary>
     ''' Runs a write on a worker thread with a wait cursor. Shows <paramref name="successMessage"/> (when given)
@@ -234,8 +335,18 @@ Public Class ListPageBase
     Protected Overridable Sub OnSelectionChanged()
     End Sub
 
-    ''' <summary>Double-click or Enter on a row (usually: edit it).</summary>
+    ''' <summary>Double-click or Enter on a row. Default: the floating preview of the row.</summary>
     Protected Overridable Sub OnRowActivated()
+        ShowPreview()
+    End Sub
+
+    ''' <summary>Opens the floating preview of the selected row (set its look and actions in <c>Card.Preview</c>).</summary>
+    Protected Sub ShowPreview()
+        If Card.Grid.SelectedRows.Count > 0 Then
+            Card.ShowPreview(Card.Grid.SelectedRows(0).Index)
+        ElseIf Card.Grid.CurrentRow IsNot Nothing Then
+            Card.ShowPreview(Card.Grid.CurrentRow.Index)
+        End If
     End Sub
 
 #End Region

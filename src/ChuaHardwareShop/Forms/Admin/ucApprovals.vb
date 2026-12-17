@@ -20,7 +20,6 @@ Public Class ucApprovals
     Private ReadOnly _tabs As New ChipGroup With {.Margin = New Padding(0, 10, 8, 0)}
     Private ReadOnly _btnReject As Button
     Private ReadOnly _btnApprove As Button
-    Private ReadOnly _btnRefresh As Button
     Private ReadOnly _lists As New Dictionary(Of ApprovalKind, List(Of ApprovalItem))
     Private _chipsReady As Boolean
     Private _updatingTabs As Boolean
@@ -34,7 +33,6 @@ Public Class ucApprovals
                 If Not _updatingTabs Then ShowTab()
             End Sub
 
-        _btnRefresh = AddButton("Refresh", False, Sub() ReloadData())
         _btnReject = AddButton("Reject", False, Sub() Decide(False))
         _btnApprove = AddButton("Approve", True, Sub() Decide(True))
 
@@ -48,6 +46,14 @@ Public Class ucApprovals
         UiHelpers.AddColumn(g, "AgeText", "Waiting", 80)
         UiHelpers.AddColumn(g, "Amount", "Amount", 95, "peso", alignRight:=True)
         UiHelpers.AddColumn(g, "Remarks", "Remarks / reason", 230)
+
+        Card.Preview.Icon = Icons.Approvals
+        Card.Preview.Actions.Add(New PreviewAction("Open sale", Sub(o) frmSaleDetails.ShowFor(OwnerWindow, DirectCast(o, ApprovalItem).Id),
+                                                   primary:=True, isAvailable:=Function(o) DirectCast(o, ApprovalItem).Kind = ApprovalKind.SaleVoid))
+        Card.Preview.Actions.Add(New PreviewAction("Reject", Sub(o) Decide(False), danger:=True,
+                                                   isAvailable:=Function(o) IsDecision(DirectCast(o, ApprovalItem).Kind) AndAlso Not ReadOnlyMode))
+        Card.Preview.Actions.Add(New PreviewAction("Approve", Sub(o) Decide(True), primary:=True,
+                                                   isAvailable:=Function(o) IsDecision(DirectCast(o, ApprovalItem).Kind) AndAlso Not ReadOnlyMode))
     End Sub
 
     Protected Overrides Sub OnLoad(e As EventArgs)
@@ -163,14 +169,6 @@ Public Class ucApprovals
         _btnReject.Enabled = canDecide
     End Sub
 
-    Protected Overrides Sub OnRowActivated()
-        Dim item = SelectedItem(Of ApprovalItem)()
-        If item IsNot Nothing AndAlso item.Kind = ApprovalKind.SaleVoid Then
-            frmSaleDetails.ShowFor(OwnerWindow, item.Id)
-            Return
-        End If
-        Decide(True)
-    End Sub
 
     Private Async Sub Decide(approve As Boolean)
         Dim item = SelectedItem(Of ApprovalItem)()

@@ -34,6 +34,8 @@ Public Class ucStockLedger
         Dim g = Card.Grid
         UiHelpers.AddColumn(g, "CreatedAt", "Date", 125, "date")
         UiHelpers.AddColumn(g, "ProductName", "Product", 210)
+        Card.Preview.TitleColumn = "ProductName"
+        Card.Preview.Icon = Icons.Ledger
         UiHelpers.AddColumn(g, "TypeText", "Type", 100)
         UiHelpers.AddColumn(g, "ReferenceText", "Reference", 110)
         UiHelpers.AddColumn(g, "QtyIn", "In", 60, "qty", alignRight:=True)

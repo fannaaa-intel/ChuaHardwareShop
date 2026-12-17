@@ -45,6 +45,9 @@ Public Class ucUsers
         UiHelpers.AddColumn(g, "PinText", "Admin PIN", 90)
         UiHelpers.AddColumn(g, "LastLoginText", "Last sign-in", 150)
         MuteMissingPin()
+        Card.Preview.Icon = Icons.People
+        Card.Preview.Actions.Add(New PreviewAction("Edit user", Sub(o) EditUser(DirectCast(o, UserListItem)), primary:=True,
+                                                   isAvailable:=Function(o) Not ReadOnlyMode))
     End Sub
 
     ''' <summary>"Not set" in the PIN column shows in amber: that Admin cannot approve voids yet.</summary>
@@ -90,10 +93,6 @@ Public Class ucUsers
         _btnPin.Text = If(has AndAlso u.HasAdminPin, "Admin PIN ▾", "Set Admin PIN")
         _btnActive.Text = If(has AndAlso Not u.IsActive, "Activate", "Deactivate")
         _btnActive.Enabled = has AndAlso Not u.IsSelf
-    End Sub
-
-    Protected Overrides Sub OnRowActivated()
-        EditUser(SelectedItem(Of UserListItem)())
     End Sub
 
     Private Sub EditUser(user As UserListItem)

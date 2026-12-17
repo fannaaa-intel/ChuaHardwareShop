@@ -459,7 +459,7 @@ Public NotInheritable Class MessageDialog
     End Sub
 
     ''' <summary>A dark, half-transparent sheet over the owner window while the message is open. Fades in.</summary>
-    Private NotInheritable Class DimOverlay
+    Friend NotInheritable Class DimOverlay
         Inherits Form
 
         Private Const TargetOpacity As Double = 0.32

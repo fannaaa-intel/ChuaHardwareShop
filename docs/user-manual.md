@@ -26,8 +26,10 @@ After 5 wrong passwords the account is locked for one minute. Wait, then try aga
 
 ### 1.3 The main window
 - **Sidebar (left):** the pages you may open. An Admin also sees **MODULES** (Admin, POS, Inventory, Procurement) to switch between them. Each module has its own color.
-- **Header (top):** the page name, the **bell** with items waiting for Admin approval (Admins only), and your name. Click your name to **Change password** or **Log out**.
-- **Dashboard:** each module opens on its dashboard. Pick a range (**Today · 7 days · 30 days · This month**). It refreshes by itself every minute; the **↻** button refreshes now. Click a number card to open the page behind it.
+- **Header (top):** the page name, the **auto-refresh sign ↻**, the **bell** with items waiting for Admin approval (Admins only), and your name. Click your name to **Change password** or **Log out**.
+- **Auto-refresh:** every page updates itself every 30 seconds; there is no Refresh button. The ring around the **↻** sign fills up toward the next update and the sign spins while it updates; a green dot means it worked, an amber ring means the last try failed (it tries again). Your selected row, scroll position and anything you are typing stay as they are, and nothing refreshes while a window is open.
+- **Dashboard:** each module opens on its dashboard. Pick a range (**Today · 7 days · 30 days · This month**). Click a number card to open the page behind it.
+- **Preview a row:** double-click a row in any table (or select it and press **Enter**) to open its details in a floating card: every column, the status, and for products the photo. **↑ / ↓** move to the previous / next row, **Ctrl+C** copies it, **Esc** closes. Buttons at the bottom (**Edit**, **Approve** …) close the card and open the action.
 
 ### 1.4 Keys that work everywhere
 | Key | In lists | In windows (dialogs) |
@@ -69,7 +71,7 @@ Cashiers need an Admin's PIN to void a sale.
 
 ### 2.4 Approve or reject (Approvals inbox)
 1. Click the **bell**, or **Admin › Approvals**. Tabs: **Purchase requests**, **Purchase orders**, **Stock adjustments**, **Sale voids**. The number on a tab is how many are waiting.
-2. Select a row and click **Approve** or **Reject** (or double-click to approve). The window shows every line.
+2. Select a row and click **Approve** or **Reject** (or double-click to preview it, then Approve or Reject from the card). The window shows every line.
 3. Remarks are optional when approving and required when rejecting. Press **Enter** to confirm.
 
 What happens next:
@@ -155,7 +157,7 @@ Cards: **Total SKUs**, **Stock value** (at cost), **Low stock**, **Out of stock*
 
 **Variations** (sizes of the same item): select the main product, **Add variation**, and give the variant label (e.g. "1/2 in", "4 x 8 ft"). A new variation starts with the main product's photo. Editing a product never changes its stock. Price changes reach the POS at once.
 
-**Gallery or list:** the Products page opens as a gallery of photo cards (stock badge, price per unit, stock bar that turns amber when low and red when out). The switch at the top right of the card changes to the table view and back. Click a card to select it, double-click (or **Enter**) to edit; the arrow keys move between cards.
+**Gallery or list:** the Products page opens as a gallery of photo cards (stock badge, price per unit, stock bar that turns amber when low and red when out). The switch at the top right of the card changes to the table view and back. Click a card to select it, double-click (or **Enter**) to preview it (photo and details) and **Edit product** from there; the arrow keys move between cards.
 
 ### 4.3 Categories
 **Inventory › Categories**: **Add category**, **Rename**, **Deactivate**.

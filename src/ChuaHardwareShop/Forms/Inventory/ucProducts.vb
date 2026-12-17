@@ -63,6 +63,21 @@ Public Class ucProducts
         AddHandler _gallery.SelectionChanged, Sub(s, e) OnSelectionChanged()
         AddHandler _gallery.ItemActivated, Sub(s, e) OnRowActivated()
         AddHandler Card.IsLoadingChanged, Sub(s, e) _gallery.IsLoading = Card.IsLoading
+
+        ' Floating preview: photo, every column, and the edit actions.
+        Card.Preview.Icon = Icons.Package
+        Card.Preview.TitleColumn = "ListName"
+        Card.Preview.ImageOf = Function(o) ProductImages.LoadPhoto(DirectCast(o, Product).ProductId)
+        Card.Preview.ExtraFields =
+            Function(o)
+                Dim p = DirectCast(o, Product)
+                Return {New PreviewField("Stock value (cost)", UiHelpers.FormatPeso(p.StockValue))}
+            End Function
+        Card.Preview.Closed = Sub(o) SelectProduct(DirectCast(o, Product).ProductId)
+        Card.Preview.Actions.Add(New PreviewAction("Add variation", Sub(o) OpenEditor(Nothing, If(DirectCast(o, Product).ParentProductId, DirectCast(o, Product).ProductId)),
+                                                   isAvailable:=Function(o) Not ReadOnlyMode AndAlso DirectCast(o, Product).IsActive))
+        Card.Preview.Actions.Add(New PreviewAction("Edit product", Sub(o) OpenEditor(DirectCast(o, Product).ProductId, Nothing), primary:=True,
+                                                   isAvailable:=Function(o) Not ReadOnlyMode))
     End Sub
 
     Protected Overrides Sub OnLoad(e As EventArgs)
@@ -113,7 +128,7 @@ Public Class ucProducts
                    Return Sub()
                               If categories IsNot Nothing Then LoadCategoryFilter(categories)
                               Card.SetList(list)
-                              _gallery.SetItems(list)
+                              _gallery.SetItems(list, keepScroll:=IsLiveRefreshing)
                               Dim low = list.Where(Function(p) p.IsActive AndAlso p.Status = StockStatus.Low).Count()
                               Dim out = list.Where(Function(p) p.IsActive AndAlso p.Status = StockStatus.Out).Count()
                               Card.Subtitle = list.Count & " product(s) · " & low & " low · " & out & " out of stock · stock value " &
@@ -140,7 +155,8 @@ Public Class ucProducts
     End Sub
 
     Protected Overrides Sub OnRowActivated()
-        If Not ReadOnlyMode Then EditSelected()
+        Dim p = CurrentProduct()
+        If p IsNot Nothing Then Card.ShowPreviewOf(p)
     End Sub
 
     Private Sub EditSelected()
