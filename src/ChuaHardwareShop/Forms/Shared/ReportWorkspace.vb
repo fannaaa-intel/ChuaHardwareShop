@@ -132,7 +132,8 @@ Public Class ReportWorkspace
         _viewerCard.Controls.Add(_header)
 
         _root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
-        _root.RowStyles.Add(New RowStyle(SizeType.Absolute, 78))
+        ' Back link + title + description (its last line was cut off at 78).
+        _root.RowStyles.Add(New RowStyle(SizeType.Absolute, 88))
         _root.RowStyles.Add(New RowStyle(SizeType.Absolute, FieldHeight + 40))
         _root.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
         _root.Controls.Add(top, 0, 0)
@@ -471,9 +472,10 @@ Public Class ReportWorkspace
             _rendered = False
             _viewer.Reset()
             _viewer.ProcessingMode = ProcessingMode.Local
-            ReportRenderer.Bind(_viewer.LocalReport, result)
+            ' Layout and zoom before the data: set after it, each starts a render that RefreshReport then cancels.
             _viewer.SetDisplayMode(DisplayMode.PrintLayout)
             _viewer.ZoomMode = ZoomMode.PageWidth
+            ReportRenderer.Bind(_viewer.LocalReport, result)
             _empty.Visible = False
             _viewer.Visible = True
             _viewer.RefreshReport()
@@ -504,6 +506,8 @@ Public Class ReportWorkspace
 
     Private Sub Viewer_RenderingComplete(sender As Object, e As RenderingCompleteEventArgs)
         If e.Exception IsNot Nothing Then
+            ' A newer render (Preview again, a zoom change, leaving the page) replaced this one: not a failure.
+            If TypeOf e.Exception Is OperationCanceledException OrElse IsDisposed Then Return
             _printWhenRendered = False
             UiHelpers.ShowFailure("The report could not be shown.", e.Exception)
             Return
